@@ -55,7 +55,6 @@ export function SupportConversationView({
   const addMessage = useSupportStore((s) => s.addMessage);
   const editMessage = useSupportStore((s) => s.editMessage);
   const deleteMessage = useSupportStore((s) => s.deleteMessage);
-  const reopenTicket = useSupportStore((s) => s.reopenTicket);
 
   const [showDetails, setShowDetails] = useState(true);
   const [showDetailsMobile, setShowDetailsMobile] = useState(false);
@@ -209,8 +208,8 @@ export function SupportConversationView({
             <MessageComposer
               disabled={isClosed}
               canWriteInternal={viewer.isStaff}
-              onReopen={() => reopenTicket(ticketId)}
               onSend={createMessage}
+              ticketId={ticketId}
             />
           </div>
         </section>

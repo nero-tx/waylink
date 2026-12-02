@@ -545,3 +545,83 @@ export const editMessageAction = async (
     return reject("Failed to edit message.");
   }
 };
+
+export const reopenTicketAction = async (
+  ticketId: string,
+  bodyOpts: { useOld: boolean; newBody?: string },
+) => {
+  const auth = await resolveActor("user");
+  if ("error" in auth) return reject("Not Authorized.");
+  const { actor } = auth;
+
+  if (!ticketId) return reject("Message ID or Ticket ID is Required.");
+  const { useOld, newBody } = bodyOpts;
+
+  try {
+    const ticket = await db.query.supportTickets.findFirst({
+      where: (st, { eq, and }) =>
+        and(eq(st.id, ticketId), eq(st.userId, actor.userId)),
+
+      columns: {
+        category: true,
+        subject: true,
+        priority: true,
+        userId: true,
+        providerId: true,
+        status: true,
+      },
+
+      with: {
+        messages: {
+          columns: {
+            body: true,
+          },
+          limit: 1,
+          orderBy: (sm, { desc }) => [desc(sm.createdAt)],
+        },
+      },
+    });
+
+    if (!ticket) return reject("Ticket info not found.");
+    if (ticket.status !== "closed") return reject("Ticket is not closed.");
+    const mainBody = useOld ? ticket.messages[0]?.body : newBody;
+    if (typeof mainBody !== "string" || !mainBody.trim()) {
+      return reject("A valid message body is required.");
+    }
+
+    const owner = ownerFields(actor);
+
+    if (owner.userId !== ticket.userId)
+      return reject("Not Authorized to reopen this ticket.");
+
+    const newTicket = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(supportTickets)
+        .values({
+          ticketNumber: generateTicketNumber(),
+          subject: ticket.subject,
+          category: ticket.category,
+          priority: ticket.priority,
+          ...owner,
+        })
+        .returning();
+
+      await tx.insert(supportMessages).values({
+        ticketId: created.id,
+        authorId: actor.userId,
+        body: mainBody,
+      });
+
+      return created;
+    });
+    if (newTicket) await invalidateNamespace(`ticket:${actor.userId}`);
+
+    return success("A new ticket has been created successfully.", newTicket.id);
+  } catch (error) {
+    console.error("reopen error:", error);
+
+    return reject(
+      error instanceof Error ? error.message : "Failed to reopen the ticket.",
+    );
+  }
+};

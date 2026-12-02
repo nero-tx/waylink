@@ -90,11 +90,11 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
     useUrl<SupportFiltersState>(DEFAULT_FILTERS, URL_OPTIONS);
 
   const filterKey = useMemo(() => JSON.stringify(urlParams), [urlParams]);
-  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const [pageState, setPageState] = useState({ key: filterKey, page: 0 });
   if (pageState.key !== filterKey) {
-    setPageState({ key: filterKey, page: 1 });
+    setPageState({ key: filterKey, page: 0 });
   }
-  const page = pageState.key === filterKey ? pageState.page : 1;
+  const page = pageState.key === filterKey ? pageState.page : 0;
 
   const apiUrl = useMemo(
     () =>

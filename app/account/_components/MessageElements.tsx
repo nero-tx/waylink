@@ -36,6 +36,7 @@ import { initials } from "@/lib/helpers";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ReopenTicketDialog } from "./ReopenTicketDialog";
 
 type Ticket = SupportTicketConversation["ticket"];
 const MAX_LENGTH = 4000;
@@ -55,7 +56,6 @@ export function TicketTopBar({
   setShowTickets,
 }: TicketTopBarProps) {
   const closeTicket = useSupportStore((s) => s.closeTicket);
-  const reopenTicket = useSupportStore((s) => s.reopenTicket);
   const isClosed = ticket.status === "closed";
 
   return (
@@ -84,14 +84,7 @@ export function TicketTopBar({
 
         <div className="flex items-center gap-2 shrink-0">
           {isClosed ? (
-            <Button
-              variant="outline"
-              className="gap-1.5 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs cursor-pointer"
-              onClick={() => reopenTicket(ticket.id)}
-            >
-              <RotateCcw className="size-3.5" />
-              <span className="hidden sm:inline">Reopen ticket</span>
-            </Button>
+            <ReopenTicketDialog ticketId={ticket.id} />
           ) : (
             <Button
               variant="outline"
@@ -422,16 +415,16 @@ export function TicketDetailsPanel({ ticket }: { ticket: Ticket }) {
 }
 
 type ComposerProps = {
+  ticketId: string;
   disabled?: boolean;
   canWriteInternal?: boolean;
-  onReopen?: () => void;
   onSend: (body: string, isInternal: boolean) => Promise<boolean>;
 };
 
 export function MessageComposer({
+  ticketId,
   disabled,
   canWriteInternal,
-  onReopen,
   onSend,
 }: ComposerProps) {
   const [isPending, startTransition] = useTransition();
@@ -463,17 +456,8 @@ export function MessageComposer({
               </p>
             </div>
           </div>
-          {onReopen && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onReopen}
-              className="shrink-0 gap-1.5 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400 text-xs h-8 cursor-pointer"
-            >
-              <RotateCcw className="size-3.5" />
-              Reopen ticket
-            </Button>
-          )}
+          
+          <ReopenTicketDialog ticketId={ticketId} />
         </div>
       </div>
     );
