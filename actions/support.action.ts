@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { supportMessages, supportTickets } from "@/db/schemas";
 import type {
@@ -20,7 +20,6 @@ import { getTicketIssuesController } from "@/controllers/support.controller";
 import {
   delCache,
   generateKey,
-  invalidateCache,
   invalidateNamespace,
 } from "@/lib/cache";
 
@@ -622,6 +621,148 @@ export const reopenTicketAction = async (
 
     return reject(
       error instanceof Error ? error.message : "Failed to reopen the ticket.",
+    );
+  }
+};
+
+type TicketActor = "customer" | "admin";
+const TRANSACTIONS: Record<
+  SupportStatus,
+  Partial<Record<TicketActor, SupportStatus[]>>
+> = {
+  open: {
+    customer: ["closed"],
+    admin: ["waiting_on_customer", "resolved"],
+  },
+  in_progress: {
+    customer: ["closed"],
+    admin: ["waiting_on_customer", "resolved"],
+  },
+  waiting_on_customer: {
+    customer: ["in_progress", "closed"],
+    admin: ["resolved"],
+  },
+  resolved: {
+    customer: ["closed", "in_progress"],
+    admin: ["in_progress", "waiting_on_customer"],
+  },
+  closed: {},
+};
+
+function canTransition(
+  current: SupportStatus,
+  next: SupportStatus,
+  actor: TicketActor,
+) {
+  return TRANSACTIONS[current][actor]?.includes(next) ?? false;
+}
+
+export const changeTicketStatus = async (
+  ticketId: string,
+  to: SupportStatus,
+  role: SupportRole,
+  as: TicketActor,
+) => {
+  const auth = await resolveActor(role);
+  if ("error" in auth) return reject("Not authorized.");
+  const { actor } = auth;
+
+  if (!UUID.test(ticketId)) return reject("Invalid ticket ID.");
+
+  const isCustomer = ["user", "provider"].includes(actor.role);
+  if ((isCustomer && as !== "customer") || (!isCustomer && as !== "admin")) {
+    return reject("Not authorized.");
+  }
+
+  const actorType: TicketActor = isCustomer ? "customer" : "admin";
+
+  try {
+    const conditions = [eq(supportTickets.id, ticketId)];
+    if (isCustomer) conditions.push(eq(supportTickets.userId, actor.userId));
+
+    const [ticket] = await db
+      .select()
+      .from(supportTickets)
+      .where(and(...conditions))
+      .limit(1);
+
+    if (!ticket) return reject("Ticket info not found.");
+
+    if (!canTransition(ticket.status, to, actorType)) {
+      return reject(`Can't change ticket from '${ticket.status}' to '${to}'.`);
+    }
+
+    const [updated] = await db
+      .update(supportTickets)
+      .set({
+        status: to,
+        closedAt: to === "closed" ? new Date() : null,
+      })
+      .where(and(...conditions))
+      .returning({ id: supportTickets.id });
+
+    if (!updated) return reject("Failed to update ticket status.");
+
+    await Promise.all([
+      invalidateNamespace(`ticket:${actor.userId}`),
+      delCache(generateKey("ticket", "issue", updated.id)),
+    ]);
+
+    return success("Ticket updated successfully.", updated.id);
+  } catch (error) {
+    console.error("changeTicketStatus error:", error);
+
+    return reject(
+      error instanceof Error ? error.message : "Failed to update the ticket.",
+    );
+  }
+};
+
+export const assignTicketTo = async (ticketId: string) => {
+  const session = await getAuthSession();
+  const admin = session?.user;
+
+  if (!admin || admin.role !== "admin") {
+    return reject("Not authorized.");
+  }
+
+  const adminId = admin.id;
+
+  if (!UUID.test(ticketId)) {
+    return reject("Invalid ticket ID.");
+  }
+
+  try {
+    const [updated] = await db
+      .update(supportTickets)
+      .set({
+        assigneeId: adminId,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(supportTickets.id, ticketId), isNull(supportTickets.assigneeId)),
+      )
+      .returning({
+        id: supportTickets.id,
+        userId: supportTickets.userId,
+        assigneeId: supportTickets.assigneeId,
+      });
+
+    if (!updated) {
+      return reject("This ticket is already assigned or no longer available.");
+    }
+
+    await Promise.all([
+      invalidateNamespace(`ticket:${updated.userId}`),
+      delCache(generateKey("ticket", "issue", updated.id)),
+    ]);
+
+    return success("Ticket assigned to you successfully.");
+  } catch (error) {
+    console.error("assignTicketTo error:", error);
+
+    return reject(
+      error instanceof Error ? error.message : "Failed to assign ticket.",
     );
   }
 };
