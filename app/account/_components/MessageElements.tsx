@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import {
   CircleCheck,
-  RotateCcw,
   CalendarDays,
   Clock3,
   Hash,
@@ -37,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReopenTicketDialog } from "./ReopenTicketDialog";
+import { TicketStatusActions } from "./ChangeStatusButton";
 
 type Ticket = SupportTicketConversation["ticket"];
 const MAX_LENGTH = 4000;
@@ -83,18 +83,8 @@ export function TicketTopBar({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {isClosed ? (
-            <ReopenTicketDialog ticketId={ticket.id} />
-          ) : (
-            <Button
-              variant="outline"
-              className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive text-xs cursor-pointer"
-              onClick={() => closeTicket(ticket.id)}
-            >
-              <CircleCheck className="size-3.5" />
-              <span className="hidden sm:inline">Close ticket</span>
-            </Button>
-          )}
+          <TicketStatusActions ticket={ticket} size="default" />
+          {isClosed && <ReopenTicketDialog ticketId={ticket.id} />}
 
           {onToggleDetails && (
             <Button
@@ -456,7 +446,7 @@ export function MessageComposer({
               </p>
             </div>
           </div>
-          
+
           <ReopenTicketDialog ticketId={ticketId} />
         </div>
       </div>

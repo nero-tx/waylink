@@ -7,7 +7,6 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
-  XCircle,
   MessageSquare,
   UserCheck,
   LucideIcon,
@@ -96,38 +95,10 @@ export function SupportTicketRow({
 
   const { icon: StatusIcon, className: iconClass } = STATUS_ICON[ticket.status];
 
-  const setTicket = useSupportStore((s) => s.setTicket);
   const removeTicket = useSupportStore((s) => s.removeTicket);
   const updateCounts = useSupportStore((s) => s.updateCounts);
-  const updateTicketCounts = useSupportStore((s) => s.updateCounts);
 
   const isClosed = ticket.status === "closed";
-
-  const handleClose = () => {
-    if (isPending || isClosed) return;
-
-    startTransition(async () => {
-      //   try {
-      //     const result = await updateSupportTicketStatus(
-      //       role,
-      //       ticket.id,
-      //       "closed",
-      //     );
-      //     if (!result.success || !result.data) {
-      //       throw new Error(result.message);
-      //     }
-      //     startTransition(() => {
-      //       setTicket(result.data);
-      //       updateTicketCounts(ticket, result.data);
-      //     });
-      //     toast.success("Ticket closed successfully.");
-      //   } catch (error) {
-      //     toast.error(
-      //       error instanceof Error ? error.message : "Couldn't close the ticket.",
-      //     );
-      //   }
-    });
-  };
 
   const handleDelete = () => {
     if (isPending) return;
@@ -281,14 +252,6 @@ export function SupportTicketRow({
                   <Pencil className="size-4" />
                   Edit
                 </DropdownMenuItem>
-
-                {/* Close */}
-                {!isClosed && (
-                  <DropdownMenuItem disabled={isPending} onSelect={handleClose}>
-                    <XCircle className="size-4" />
-                    Close ticket
-                  </DropdownMenuItem>
-                )}
 
                 <DropdownMenuSeparator />
 
