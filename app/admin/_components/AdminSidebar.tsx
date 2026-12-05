@@ -19,6 +19,7 @@ import {
   BellPlus,
   Layers,
   SlidersHorizontal,
+  MessagesSquare,
 } from "lucide-react";
 import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
@@ -68,6 +69,12 @@ export const adminNav: AdminNavItem[] = [
     url: "/admin/subscriptions",
     icon: Layers,
     iconColor: "text-purple-500",
+  },
+  {
+    title: "Support Center",
+    url: "/admin/support_center",
+    icon: MessagesSquare,
+    iconColor: "text-emerald-500",
   },
 ];
 

@@ -208,3 +208,48 @@ export async function ticketIssues(
     },
   };
 }
+
+export async function listFullTickets(params: URLSearchParams) {
+  const { query } = parseQuery(params);
+  const limit = Number(query?.limit ?? 10);
+  const offset = Number(query?.offset ?? 0);
+
+  const ticketsSQL = buildWhereConditions(query?.where ?? {}, supportTickets);
+  const searchSQL = buildSearchQuery(
+    supportTickets.searchVector,
+    query?.search?.term,
+    "fts",
+  );
+
+  const where = mergeWhere(ticketsSQL, searchSQL);
+
+  const [tickets, statusRows] = await Promise.all([
+    db
+      .select()
+      .from(supportTickets)
+      .where(where)
+      .orderBy(desc(supportTickets.createdAt), desc(supportTickets.id))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ status: supportTickets.status, total: count() })
+      .from(supportTickets)
+      .where(where)
+      .groupBy(supportTickets.status),
+  ]);
+
+  const counts = getStatusCounts(statusRows);
+  const total = counts.all;
+
+  const pagination = {
+    total,
+    limit,
+    offset,
+    page: Math.floor(offset / limit) + 1,
+    totalPages: Math.ceil(total / limit),
+    hasNextPage: offset + limit < total,
+    hasPrevPage: offset > 0,
+  };
+
+  return { tickets, pagination, counts };
+}

@@ -10,7 +10,7 @@ type Conversation = SupportTicketConversation;
 export type StatusFilter = "open" | "pending" | "closed" | "all";
 
 export type TicketPatch = Partial<
-  Pick<SupportTicket, "subject" | "priority" | "category" | "status">
+  Pick<SupportTicket, "subject" | "priority" | "category" | "status" | "assigneeId">
 >;
 
 export type NewMessageInput = {

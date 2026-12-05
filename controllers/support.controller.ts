@@ -2,7 +2,7 @@ import { SupportTicketConversation } from "@/lib/all-types";
 import { getAuthSession } from "@/lib/auth-server";
 import { buildCacheKey, generateKey, getCache, setCache } from "@/lib/cache";
 import { getCurrentProvider } from "@/lib/provider-auth";
-import { listTicketService, ticketIssues } from "@/services/support.service";
+import { listFullTickets, listTicketService, ticketIssues } from "@/services/support.service";
 
 type Actor =
   | { role: "user" | "admin"; userId: string }
@@ -89,6 +89,24 @@ export async function getTicketIssuesController(
 
   const data = await ticketIssues(id);
   if (data) await setCache(key, data, CACHEAVGTTL);
+
+  return data;
+}
+
+export async function listFullTicketsController(params: URLSearchParams) {
+  const session = await getAuthSession();
+  if (!session) throw new Error("Unauthorized");
+
+  const user = session.user;
+  if (user.role !== "admin") throw new Error("Access denied");
+
+  const key = await buildCacheKey(`ticket:admin`, params);
+
+  const cache = await getCache(key);
+  if (cache) return cache;
+
+  const data = await listFullTickets(params);
+  if (data) setCache(key, data);
 
   return data;
 }
