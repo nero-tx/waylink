@@ -63,7 +63,7 @@ export async function listTicketService(
   const actorSQL = buildWhereConditions(
     {
       userId: actor.userId,
-      providerId: actor.role === "provider" ? actor.providerId : undefined,
+      providerId: actor.role === "provider" ? actor.providerId : null,
     },
     supportTickets,
   );
@@ -74,12 +74,10 @@ export async function listTicketService(
   );
 
   const where = mergeWhere(ticketsSQL, searchSQL, actorSQL);
-  const ticketAccessCondition = or(
-    eq(supportTickets.userId, actor.userId),
+  const ticketAccessCondition =
     actor.role === "provider"
-      ? eq(supportTickets.providerId, actor.providerId)
-      : undefined,
-  );
+      ? eq(supportTickets.providerId, actor.providerId!)
+      : eq(supportTickets.userId, actor.userId);
 
   const { searchVector, ...ticketColumns } = getTableColumns(supportTickets);
 

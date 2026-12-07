@@ -235,50 +235,6 @@ export function TicketDetailsPanel({ ticket }: { ticket: Ticket }) {
             <RenderCategoryBadge category={ticket.category} />
           </div>
         </div>
-        <div className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-3 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Ticket ID
-            </span>
-            <button
-              type="button"
-              onClick={copyTicketNumber}
-              className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-muted/80 text-foreground border border-border/60 hover:bg-muted transition-colors cursor-pointer"
-              title="Click to copy ticket number"
-            >
-              #{ticket.ticketNumber}
-              {copied ? (
-                <Check className="size-3 text-emerald-500" />
-              ) : (
-                <Copy className="size-3 text-muted-foreground" />
-              )}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-border/40">
-            <span className="text-xs font-medium text-muted-foreground">
-              Status
-            </span>
-            <RenderStatusPill
-              status={ticket.status}
-              className="text-xs py-0 h-5"
-            />
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-border/40">
-            <span className="text-xs font-medium text-muted-foreground">
-              Priority
-            </span>
-            <RenderPriorityBadge priority={ticket.priority} />
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-border/40">
-            <span className="text-xs font-medium text-muted-foreground">
-              Category
-            </span>
-            <RenderCategoryBadge category={ticket.category} />
-          </div>
-        </div>
 
         {/* Assignment & Provider Card */}
         <div className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-3 shadow-2xs">

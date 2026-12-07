@@ -83,6 +83,15 @@ const STATUS_ICON: Record<
 
 const Dot = () => <span aria-hidden>•</span>;
 
+function detailsHref(ticketId: string, actorRole: SupportRole) {
+  if (actorRole === "user") {
+    return `/account/support/${ticketId}`;
+  } else if (actorRole === "provider") {
+    return `/provider/tickets/${ticketId}`;
+  }
+  return "#";
+}
+
 export function SupportTicketRow({
   ticket,
   selected,
@@ -97,8 +106,6 @@ export function SupportTicketRow({
 
   const removeTicket = useSupportStore((s) => s.removeTicket);
   const updateCounts = useSupportStore((s) => s.updateCounts);
-
-  const isClosed = ticket.status === "closed";
 
   const handleDelete = () => {
     if (isPending) return;
@@ -160,7 +167,7 @@ export function SupportTicketRow({
               {/* Subject and badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/account/support/${ticket.id}?tknumber=${ticket.ticketNumber}`}
+                  href={detailsHref(ticket.id, role)}
                   aria-disabled={isPending}
                   className={`text-sm font-semibold leading-snug transition-colors duration-200 sm:text-base ${
                     isPending
@@ -237,9 +244,7 @@ export function SupportTicketRow({
               <DropdownMenuContent align="end" className="w-40">
                 {/* Edit */}
                 <DropdownMenuItem asChild disabled={isPending}>
-                  <Link
-                    href={`/account/support/${ticket.id}?tknumber=${ticket.ticketNumber}`}
-                  >
+                  <Link href={detailsHref(ticket.id, role)}>
                     <CircleArrowOutUpRight className="size-4" />
                     View
                   </Link>

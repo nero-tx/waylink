@@ -10,7 +10,7 @@ import {
 } from "./MessageElements";
 import { SupportMessageItem } from "./SupportMessageItem";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { Lock, LogIn, MessageSquare, MessagesSquare, UserPlus } from "lucide-react";
+import { Loader2, Lock, LogIn, MessageSquare, UserPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/stores/auth.store";
 import { Button } from "@/components/ui/button";
@@ -23,32 +23,33 @@ import {
 import { toast } from "sonner";
 import { SupportTicketsSheet } from "./SupportTicketsSheet";
 
-const getViwer = (): SupportViewer | null => {
+function useViewer() {
   const user = useAuthStore((s) => s.user);
+  const loading = useAuthStore((s) => s.loading);
 
-  return useMemo(
-    () =>
-      user
-        ? {
-            id: user.id,
-            image: user.image ?? null,
-            isStaff: user.role === "admin",
-            name: user.name,
-          }
-        : null,
-    [user],
-  );
-};
+  return useMemo(() => {
+    if (loading) return { status: "loading" as const, viewer: null };
+    if (!user) return { status: "unauthenticated" as const, viewer: null };
+
+    return {
+      status: "authenticated" as const,
+      viewer: {
+        id: user.id,
+        image: user.image ?? null,
+        isStaff: user.role === "admin",
+        name: user.name,
+      } satisfies SupportViewer,
+    };
+  }, [user, loading]);
+}
 
 export function SupportConversationView({
   initial,
 }: {
   initial: SupportTicketConversation;
 }) {
-  const viewer = getViwer();
+  const { status, viewer } = useViewer();
   const ticketId = initial.ticket.id;
-
-  if (!viewer) return <NoViewer />;
 
   const conversation = useSupportStore((s) => s.conversations[ticketId]);
   const setConversation = useSupportStore((s) => s.setConversation);
@@ -78,6 +79,19 @@ export function SupportConversationView({
 
   const { ticket, messages } = conversation;
   const isClosed = ticket.status === "closed";
+
+  if (status === "loading")
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2">
+        <Loader2 className="size-6 animate-spin" />
+        <p className="text-sm text-muted-foreground">Loading conversation...</p>
+      </div>
+    );
+
+  if (status === "unauthenticated" || !viewer) {
+    return <NoViewer />;
+  }
+
   // Ticket owners never see internal notes.
   const visibleMessages = viewer.isStaff
     ? messages
