@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import TickestView from "../_components/support/TickestView";
 
 export const metadata: Metadata = {
   title: "Support Center",
@@ -24,6 +25,8 @@ export default function SupportCenterPage() {
             responses to customer inquiries.
           </p>
         </div>
+
+        <TickestView />
       </div>
     </div>
   );

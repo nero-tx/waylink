@@ -30,6 +30,7 @@ import type { SupportTicketFormValues } from "@/validations/support";
 import { createSupportTicket } from "@/actions/support.action";
 import { useSupportStore } from "@/stores/support.store";
 import { SupportTicketRow } from "./SupportTicketRow";
+import { useDelayedVisibility } from "@/hooks/useDelayedVisibility";
 
 const CreateTicketDialog = dynamic(
   () => import("./CreateTicketDialog").then((m) => m.CreateTicketDialog),
@@ -98,7 +99,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
 
   const apiUrl = useMemo(
     () =>
-      buildSupportTicketsUrl(urlParams, { offset: page, limit: LIMIT }, role),
+      buildSupportTicketsUrl(urlParams, { offset: page, limit: LIMIT }, {role ,admin: false}),
     [urlParams, page, role],
   );
 
@@ -156,7 +157,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
     [role, page, filterKey, refetch],
   );
 
-  const showLoader = useDelayedBusy(isRefreshing);
+  const showLoader = useDelayedVisibility(isRefreshing);
   const listKey = `${pagination.page}:${tickets[0]?.id ?? "empty"}`;
 
   const body = error ? (
@@ -205,7 +206,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
             className="group cursor-pointer gap-2 bg-green-700 text-white transition-all duration-200 hover:bg-green-800 hover:shadow-md hover:shadow-green-700/20 dark:bg-green-600 dark:hover:bg-green-500"
           >
             <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
-            New ticket
+            <span className="hidden sm:inline">New ticket</span>
           </Button>
         }
       />
@@ -250,29 +251,6 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
       )}
     </div>
   );
-}
-
-function useDelayedBusy(busy: boolean, delay = 150, minShow = 400) {
-  const [show, setShow] = useState(false);
-  const shownAt = useRef(0);
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    if (busy && !show) {
-      timer = setTimeout(() => {
-        shownAt.current = Date.now();
-        setShow(true);
-      }, delay);
-    } else if (!busy && show) {
-      const remaining = Math.max(0, minShow - (Date.now() - shownAt.current));
-      timer = setTimeout(() => setShow(false), remaining);
-    }
-
-    return () => clearTimeout(timer);
-  }, [busy, show, delay, minShow]);
-
-  return show;
 }
 
 function TopLoader({ active }: { active: boolean }) {

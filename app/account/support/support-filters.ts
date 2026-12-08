@@ -82,10 +82,17 @@ export interface SupportTicketsResponse {
 export function buildSupportTicketsUrl(
   filters: SupportFiltersState,
   pagination: Pick<Pagination, "limit" | "offset">,
-  role: "user" | "provider" = "user",
+  options?: {
+    role?: "user" | "provider";
+    admin?: boolean;
+  },
 ) {
+  const endpoint = options?.admin
+    ? "/api/support/admin"
+    : `/api/support?role=${options?.role ?? "user"}`;
+
   return buildUrl(
-    `/api/support?role=${role}`,
+    endpoint,
     {
       status:
         filters.status === "all"

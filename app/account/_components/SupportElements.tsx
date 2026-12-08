@@ -248,7 +248,7 @@ export function FilterSelect<T extends string>({
     <Select value={value} onValueChange={(v) => onValueChange(v as T | "all")}>
       <SelectTrigger
         aria-label={`Filter by ${label.toLowerCase()}`}
-        className={cn("min-w-36", className)}
+        className={cn("min-w-35", className)}
       >
         <SelectValue>
           {label}: {value === "all" ? "All" : humanize(value)}
@@ -318,29 +318,32 @@ export function SupportFilters({
   actions,
 }: SupportFiltersProps) {
   return (
-    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        <SearchInput
-          className="min-w-56 max-w-md flex-1"
-          value={filters.q}
-          onValueChange={(q) => onChange({ q })}
-          placeholder="Search tickets by #number, subject, or category..."
-          aria-label="Search tickets"
-        />
+    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <SearchInput
+        className="w-full min-w-0 md:max-w-md md:flex-1 lg:max-w-1/2"
+        value={filters.q}
+        onValueChange={(q) => onChange({ q })}
+        placeholder="Search tickets by #number, subject, or category..."
+        aria-label="Search tickets"
+      />
+
+      <div className="flex flex-nowrap items-center gap-2">
         <FilterSelect
           label="Category"
           value={filters.category}
           options={categories}
           onValueChange={(category) => onChange({ category })}
         />
+
         <FilterSelect
           label="Priority"
           value={filters.priority}
           options={SUPPORT_PRIORITIES}
           onValueChange={(priority) => onChange({ priority })}
         />
+
+        {actions}
       </div>
-      {actions}
     </div>
   );
 }
@@ -458,17 +461,30 @@ const STATUS_TABS: { value: StatusFilter; label: string; icon?: LucideIcon }[] =
     { value: "all", label: "All" },
   ];
 
+const VARIANT_STYLES: Record<"green" | "blue" | "amber" | "purple", string> = {
+  green:
+    "border-transparent text-muted-foreground hover:text-green-700 dark:hover:text-green-400",
+  blue: "border-transparent text-muted-foreground hover:text-blue-700 dark:hover:text-blue-400",
+  amber:
+    "border-transparent text-muted-foreground hover:text-amber-700 dark:hover:text-amber-400",
+  purple:
+    "border-transparent text-muted-foreground hover:text-purple-700 dark:hover:text-purple-400",
+};
 export function StatusTabs({
   value,
   onChange,
   counts,
   isLoading,
+  variant = "green",
 }: {
   value: StatusFilter;
   onChange: (value: StatusFilter) => void;
   counts?: Record<StatusFilter, number>;
   isLoading?: boolean;
+  variant?: "green" | "blue" | "amber" | "purple";
 }) {
+  const styles = VARIANT_STYLES[variant];
+
   return (
     <div className="flex flex-wrap items-center gap-4">
       {STATUS_TABS.map(({ value: tab, label, icon: Icon }) => {
@@ -484,7 +500,7 @@ export function StatusTabs({
               "inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-0.5 py-1.5 text-sm transition-colors duration-200",
               isActive
                 ? "border-foreground font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-green-700 dark:hover:text-green-400",
+                : styles,
             )}
           >
             {Icon && <Icon className="size-4" />}
