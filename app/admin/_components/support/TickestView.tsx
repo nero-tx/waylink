@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useSupportStore } from "@/stores/support.store";
 import { CircleDot, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import TicketRow from "./TicketRow";
 
 const EMPTY_PAGINATION: Pagination = {
   limit: 30,
@@ -114,23 +115,11 @@ const TickestView = () => {
       key={listKey}
     >
       {tickets.map((ticket) => (
-        <li
+        <TicketRow
           key={ticket.id}
-          className="flex items-center justify-between gap-3 border border-border/60 px-3 py-2.5 transition-colors hover:bg-muted/40"
-        >
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-foreground">
-              {ticket.subject}
-            </p>
-            <span className="text-xs text-muted-foreground">
-              #{ticket.ticketNumber}
-            </span>
-          </div>
-
-          <span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium capitalize text-blue-500">
-            {ticket.status.replaceAll("_", " ")}
-          </span>
-        </li>
+          ticket={ticket}
+          onAssign={(id) => console.log(id)}
+        />
       ))}
     </ul>
   );
