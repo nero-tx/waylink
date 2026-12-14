@@ -17,11 +17,7 @@ import { getAuthSession } from "@/lib/auth-server";
 import { customAlphabet } from "nanoid";
 import { randomInt } from "node:crypto";
 import { getTicketIssuesController } from "@/controllers/support.controller";
-import {
-  delCache,
-  generateKey,
-  invalidateNamespace,
-} from "@/lib/cache";
+import { delCache, generateKey, invalidateNamespace } from "@/lib/cache";
 
 type SupportRole = "user" | "provider";
 type ActionError = {
@@ -718,7 +714,11 @@ export const changeTicketStatus = async (
   }
 };
 
-export const assignTicketTo = async (ticketId: string) => {
+export const assignTicketTo = async (
+  ticketId: string,
+): Promise<
+  ActionResponse<{ id: string; userId: string; assigneeId: string }>
+> => {
   const session = await getAuthSession();
   const admin = session?.user;
 
@@ -738,6 +738,7 @@ export const assignTicketTo = async (ticketId: string) => {
       .set({
         assigneeId: adminId,
         updatedAt: new Date(),
+        status: "in_progress",
       })
       .where(
         and(eq(supportTickets.id, ticketId), isNull(supportTickets.assigneeId)),
@@ -754,10 +755,15 @@ export const assignTicketTo = async (ticketId: string) => {
 
     await Promise.all([
       invalidateNamespace(`ticket:${updated.userId}`),
+      invalidateNamespace(`ticket:admin`),
       delCache(generateKey("ticket", "issue", updated.id)),
     ]);
 
-    return success("Ticket assigned to you successfully.");
+    return success("Ticket assigned to you successfully.", {
+      assigneeId: adminId,
+      id: updated.id,
+      userId: updated.userId,
+    });
   } catch (error) {
     console.error("assignTicketTo error:", error);
 

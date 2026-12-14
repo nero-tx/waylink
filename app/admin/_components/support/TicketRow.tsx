@@ -40,6 +40,7 @@ import {
 } from "@/app/account/_components/SupportElements";
 import { initials } from "@/lib/helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import AssignTicketDialog from "./AssignTicketDialog";
 
 type UserAvatar = { id: string; name: string; image?: string | null };
 
@@ -47,11 +48,6 @@ type AdminSupportTicket = SupportTicket & {
   user?: UserAvatar;
   assignee?: UserAvatar;
 };
-
-interface AdminSupportTicketRowProps {
-  ticket: AdminSupportTicket;
-  onAssign: (ticketId: string) => void;
-}
 
 const STATUS_ICON: Record<
   SupportStatus,
@@ -94,7 +90,7 @@ function AssigneeAvatar({
 function AssigneeCell({ assignee }: { assignee?: UserAvatar | null }) {
   if (!assignee) {
     return (
-      <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
+      <div className="flex min-w-0 items-center gap-2.5">
         <span
           aria-hidden="true"
           className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400"
@@ -106,14 +102,16 @@ function AssigneeCell({ assignee }: { assignee?: UserAvatar | null }) {
           <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
             Unassigned
           </p>
-          <p className="text-xs text-muted-foreground">Awaiting assignment</p>
+          <p className="truncate text-xs text-muted-foreground">
+            Awaiting assignment
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
+    <div className="flex min-w-0 items-center gap-2.5">
       <AssigneeAvatar
         name={assignee.name}
         image={assignee.image}
@@ -247,20 +245,18 @@ function DeleteTicketDialog({
   );
 }
 
-function TicketRow({ ticket, onAssign }: AdminSupportTicketRowProps) {
+function TicketRow({ ticket }: { ticket: AdminSupportTicket }) {
   const [isPending, startTransition] = useTransition();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const removeTicket = useSupportStore((s) => s.removeTicket);
   const updateCounts = useSupportStore((s) => s.updateCounts);
+  const updateTicket = useSupportStore((s) => s.updateTicket);
 
   const { icon: StatusIcon, className: iconClass } = STATUS_ICON[ticket.status];
   const href = `/admin/support_center/${ticket.id}`;
-  const assignee: UserAvatar = {
-    id: "siudbvuiwv",
-    name: "Tarek ",
-    image: null,
-  };
+  const assignee = ticket.assignee;
 
   const handleDelete = useCallback(() => {
     if (isPending) return;
@@ -376,7 +372,7 @@ function TicketRow({ ticket, onAssign }: AdminSupportTicketRowProps) {
               type="button"
               size="sm"
               disabled={isPending}
-              onClick={() => onAssign(ticket.id)}
+              onClick={() => setOpen(true)}
               className="gap-2 bg-blue-600 text-white shadow-none hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
             >
               <UserPlus className="size-4" />
@@ -388,13 +384,28 @@ function TicketRow({ ticket, onAssign }: AdminSupportTicketRowProps) {
             type="button"
             size="sm"
             variant="ghost"
-            disabled={isPending}
+            disabled={isPending || ticket.status === "closed"}
             onClick={() => setDeleteDialogOpen(true)}
-            aria-label="Delete ticket"
-            className="border border-rose-500/20 bg-rose-500/10 text-rose-600 shadow-none hover:border-rose-500/30 hover:bg-rose-500/15 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300"
+            aria-label={
+              ticket.status === "closed"
+                ? "No actions available"
+                : "Delete ticket"
+            }
+            className={cn(
+              "shadow-none",
+              ticket.status === "closed"
+                ? "cursor-not-allowed text-muted-foreground "
+                : "border border-rose-500/20 bg-rose-500/10 text-rose-600 hover:border-rose-500/30 hover:bg-rose-500/15 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300",
+            )}
           >
-            <Trash2 className="size-4" />
-            <span className="hidden md:inline">Delete</span>
+            {ticket.status === "closed" ? (
+              <span>No action</span>
+            ) : (
+              <>
+                <Trash2 className="size-4" />
+                <span className="hidden md:inline">Delete</span>
+              </>
+            )}
           </Button>
         </div>
 
@@ -408,6 +419,19 @@ function TicketRow({ ticket, onAssign }: AdminSupportTicketRowProps) {
         ticket={ticket}
         isPending={isPending}
         onConfirm={handleDelete}
+      />
+
+      <AssignTicketDialog
+        open={open}
+        onOpenChange={setOpen}
+        ticket={{
+          id: ticket.id,
+          subject: ticket.subject,
+          ticketNumber: ticket.ticketNumber,
+        }}
+        onAssigned={(id, assigneeId) =>
+          updateTicket(id, { assigneeId, status: "in_progress" })
+        }
       />
     </li>
   );

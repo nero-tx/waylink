@@ -115,11 +115,7 @@ const TickestView = () => {
       key={listKey}
     >
       {tickets.map((ticket) => (
-        <TicketRow
-          key={ticket.id}
-          ticket={ticket}
-          onAssign={(id) => console.log(id)}
-        />
+        <TicketRow key={ticket.id} ticket={ticket} />
       ))}
     </ul>
   );
