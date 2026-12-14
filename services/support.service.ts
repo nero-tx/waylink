@@ -222,17 +222,20 @@ export async function listFullTickets(params: URLSearchParams) {
   const where = mergeWhere(ticketsSQL, searchSQL);
 
   const [tickets, statusRows] = await Promise.all([
-    db
-      .select()
-      .from(supportTickets)
-      .where(where)
-      .orderBy(desc(supportTickets.createdAt), desc(supportTickets.id))
-      .limit(limit)
-      .offset(offset),
+    db.query.supportTickets.findMany({
+      where,
+      with: {
+        assignee: {
+          columns: { id: true, name: true, image: true },
+        },
+      },
+      orderBy: (t, { desc }) => [desc(t.createdAt), desc(t.id)],
+      limit,
+      offset,
+    }),
     db
       .select({ status: supportTickets.status, total: count() })
       .from(supportTickets)
-      .where(where)
       .groupBy(supportTickets.status),
   ]);
 

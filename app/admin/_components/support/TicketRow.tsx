@@ -41,13 +41,9 @@ import {
 import { initials } from "@/lib/helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import AssignTicketDialog from "./AssignTicketDialog";
+import { useRouter } from "next/navigation";
 
 type UserAvatar = { id: string; name: string; image?: string | null };
-
-type AdminSupportTicket = SupportTicket & {
-  user?: UserAvatar;
-  assignee?: UserAvatar;
-};
 
 const STATUS_ICON: Record<
   SupportStatus,
@@ -158,7 +154,7 @@ function AssigneeLine({ assignee }: { assignee?: UserAvatar | null }) {
 interface DeleteTicketDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  ticket: AdminSupportTicket;
+  ticket: SupportTicket;
   isPending: boolean;
   onConfirm: () => void;
 }
@@ -245,10 +241,11 @@ function DeleteTicketDialog({
   );
 }
 
-function TicketRow({ ticket }: { ticket: AdminSupportTicket }) {
+function TicketRow({ ticket }: { ticket: SupportTicket }) {
   const [isPending, startTransition] = useTransition();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const router = useRouter();
 
   const removeTicket = useSupportStore((s) => s.removeTicket);
   const updateCounts = useSupportStore((s) => s.updateCounts);
@@ -280,6 +277,14 @@ function TicketRow({ ticket }: { ticket: AdminSupportTicket }) {
       }
     });
   }, [isPending, ticket.id, ticket.status, removeTicket, updateCounts]);
+
+  const handleAssigned = useCallback(
+    (ticketId: string) => {
+      updateTicket(ticketId, { status: "in_progress" });
+      router.push(href);
+    },
+    [updateTicket, router],
+  );
 
   return (
     <li
@@ -323,15 +328,6 @@ function TicketRow({ ticket }: { ticket: AdminSupportTicket }) {
               <span className="rounded bg-blue-500/10 px-1.5 py-0.5 font-mono text-blue-700 dark:text-blue-300">
                 #{ticket.ticketNumber}
               </span>
-
-              {ticket.user && (
-                <>
-                  <span className="font-medium text-foreground/80">
-                    {ticket.user.name}
-                  </span>
-                  <Dot />
-                </>
-              )}
 
               <span>opened {formatTicketDate(ticket.createdAt)}</span>
               <Dot />
@@ -429,9 +425,7 @@ function TicketRow({ ticket }: { ticket: AdminSupportTicket }) {
           subject: ticket.subject,
           ticketNumber: ticket.ticketNumber,
         }}
-        onAssigned={(id, assigneeId) =>
-          updateTicket(id, { assigneeId, status: "in_progress" })
-        }
+        onAssigned={handleAssigned}
       />
     </li>
   );

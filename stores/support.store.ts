@@ -10,7 +10,10 @@ type Conversation = SupportTicketConversation;
 export type StatusFilter = "open" | "pending" | "closed" | "all";
 
 export type TicketPatch = Partial<
-  Pick<SupportTicket, "subject" | "priority" | "category" | "status" | "assigneeId">
+  Pick<
+    SupportTicket,
+    "subject" | "priority" | "category" | "status" | "assigneeId"
+  >
 >;
 
 export type NewMessageInput = {
@@ -188,19 +191,21 @@ export const useSupportStore = create<SupportState>()((set, get) => {
       ),
 
     updateTicket: (ticketId, patch) =>
-      mutate(ticketId, (c) => {
-        const status = patch.status ?? c.ticket.status;
-        return {
-          ...c,
-          ticket: {
-            ...c.ticket,
+      set((state) => ({
+        tickets: state.tickets.map((ticket) => {
+          if (ticket.id !== ticketId) return ticket;
+
+          const status = patch.status ?? ticket.status;
+
+          return {
+            ...ticket,
             ...patch,
             closedAt:
-              status === "closed" ? (c.ticket.closedAt ?? new Date()) : null,
+              status === "closed" ? (ticket.closedAt ?? new Date()) : null,
             updatedAt: new Date(),
-          },
-        };
-      }),
+          };
+        }),
+      })),
 
     closeTicket: (ticketId) =>
       get().updateTicket(ticketId, { status: "closed" }),

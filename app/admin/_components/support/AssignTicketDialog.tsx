@@ -29,8 +29,7 @@ interface AssignTicketDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ticket: TicketSummary | null;
-  /** Called after a successful assignment: update your store / refresh the page. */
-  onAssigned?: (ticketId: string, assigneeId: string) => void;
+  onAssigned?: (ticketId: string)=> void;
 }
 
 const NEXT_STEPS = [
@@ -65,13 +64,11 @@ export function AssignTicketDialog({
     startTransition(async () => {
       try {
         const result = await assignTicketTo(ticket.id);
-        if (!result.success || !result.data) {
+        if (!result.success) {
           throw new Error(result.message ?? "Couldn't assign the ticket.");
         }
 
-        const { assigneeId } = result.data;
-
-        onAssigned?.(ticket.id, assigneeId);
+        onAssigned?.(ticket.id);
         onOpenChange(false);
         toast.success(`Ticket #${ticket.ticketNumber} is now assigned to you.`);
       } catch (error) {

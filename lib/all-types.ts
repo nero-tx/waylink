@@ -619,6 +619,7 @@ export interface SupportTicket {
   updatedAt: Date;
   messageCount?: number;
   hasStaffReply?: boolean;
+  assignee?: Pick<User, "id" | "name" | "image"> | null;
 }
 
 type SupportMessageAuthor = {

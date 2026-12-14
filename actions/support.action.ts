@@ -628,7 +628,7 @@ const TRANSACTIONS: Record<
 > = {
   open: {
     customer: ["closed"],
-    admin: ["waiting_on_customer", "resolved"],
+    admin: ["waiting_on_customer", "resolved", "in_progress"],
   },
   in_progress: {
     customer: ["closed"],
@@ -714,11 +714,7 @@ export const changeTicketStatus = async (
   }
 };
 
-export const assignTicketTo = async (
-  ticketId: string,
-): Promise<
-  ActionResponse<{ id: string; userId: string; assigneeId: string }>
-> => {
+export const assignTicketTo = async (ticketId: string) => {
   const session = await getAuthSession();
   const admin = session?.user;
 
@@ -732,6 +728,10 @@ export const assignTicketTo = async (
     return reject("Invalid ticket ID.");
   }
 
+  if (!canTransition("open", "in_progress", "admin")) {
+    return reject("Invalid assignment transition.");
+  }
+
   try {
     const [updated] = await db
       .update(supportTickets)
@@ -741,7 +741,11 @@ export const assignTicketTo = async (
         status: "in_progress",
       })
       .where(
-        and(eq(supportTickets.id, ticketId), isNull(supportTickets.assigneeId)),
+        and(
+          eq(supportTickets.id, ticketId),
+          isNull(supportTickets.assigneeId),
+          eq(supportTickets.status, "open"),
+        ),
       )
       .returning({
         id: supportTickets.id,
@@ -759,11 +763,7 @@ export const assignTicketTo = async (
       delCache(generateKey("ticket", "issue", updated.id)),
     ]);
 
-    return success("Ticket assigned to you successfully.", {
-      assigneeId: adminId,
-      id: updated.id,
-      userId: updated.userId,
-    });
+    return success("Ticket assigned to you successfully.");
   } catch (error) {
     console.error("assignTicketTo error:", error);
 
