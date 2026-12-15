@@ -85,11 +85,15 @@ function buildCondition(column: any, value: any): SQL | undefined {
 
       switch (operator) {
         case "eq":
-          condition = eq(column, operatorValue);
+          condition =
+            operatorValue === null ? isNull(column) : eq(column, operatorValue);
           break;
 
         case "ne":
-          condition = ne(column, operatorValue);
+          condition =
+            operatorValue === null
+              ? isNotNull(column)
+              : ne(column, operatorValue);
           break;
 
         case "gt":

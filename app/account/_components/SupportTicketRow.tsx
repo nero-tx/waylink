@@ -83,15 +83,6 @@ const STATUS_ICON: Record<
 
 const Dot = () => <span aria-hidden>•</span>;
 
-function detailsHref(ticketId: string, actorRole: SupportRole) {
-  if (actorRole === "user") {
-    return `/account/support/${ticketId}`;
-  } else if (actorRole === "provider") {
-    return `/provider/tickets/${ticketId}`;
-  }
-  return "#";
-}
-
 export function SupportTicketRow({
   ticket,
   selected,
@@ -167,7 +158,7 @@ export function SupportTicketRow({
               {/* Subject and badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={detailsHref(ticket.id, role)}
+                  href={`/account/support/${ticket.id}`}
                   aria-disabled={isPending}
                   className={`text-sm font-semibold leading-snug transition-colors duration-200 sm:text-base ${
                     isPending
@@ -244,7 +235,7 @@ export function SupportTicketRow({
               <DropdownMenuContent align="end" className="w-40">
                 {/* Edit */}
                 <DropdownMenuItem asChild disabled={isPending}>
-                  <Link href={detailsHref(ticket.id, role)}>
+                  <Link href={`/account/support/${ticket.id}`}>
                     <CircleArrowOutUpRight className="size-4" />
                     View
                   </Link>
@@ -261,14 +252,16 @@ export function SupportTicketRow({
                 <DropdownMenuSeparator />
 
                 {/* Delete */}
-                <DropdownMenuItem
-                  disabled={isPending}
-                  onSelect={() => setDeleteDialogOpen(true)}
-                  variant="destructive"
-                >
-                  <Trash2 className="size-4" />
-                  Delete ticket
-                </DropdownMenuItem>
+                {ticket.status !== "closed" && (
+                  <DropdownMenuItem
+                    disabled={isPending}
+                    onSelect={() => setDeleteDialogOpen(true)}
+                    variant="destructive"
+                  >
+                    <Trash2 className="size-4" />
+                    Delete ticket
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

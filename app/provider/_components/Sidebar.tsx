@@ -18,9 +18,7 @@ import {
   Loader2,
   User,
   LifeBuoy,
-  Ticket,
 } from "lucide-react";
-
 import {
   Sidebar,
   SidebarContent,
@@ -40,7 +38,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-
 import {
   ProviderType,
   useProviderContext,
@@ -129,11 +126,6 @@ export function ProviderSidebar() {
       title: "Plans",
       icon: Cog,
       href: "/provider/plans",
-    },
-    {
-      title: "Support Tickets",
-      icon: Ticket,
-      href: "/provider/tickets",
     },
   ];
 

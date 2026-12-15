@@ -74,10 +74,6 @@ export async function listTicketService(
   );
 
   const where = mergeWhere(ticketsSQL, searchSQL, actorSQL);
-  const ticketAccessCondition =
-    actor.role === "provider"
-      ? eq(supportTickets.providerId, actor.providerId!)
-      : eq(supportTickets.userId, actor.userId);
 
   const { searchVector, ...ticketColumns } = getTableColumns(supportTickets);
 
@@ -136,7 +132,7 @@ export async function listTicketService(
     db
       .select({ status: supportTickets.status, total: count() })
       .from(supportTickets)
-      .where(ticketAccessCondition)
+      .where(actorSQL)
       .groupBy(supportTickets.status),
   ]);
 
