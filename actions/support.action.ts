@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { supportMessages, supportTickets } from "@/db/schemas";
 import type {
@@ -13,11 +13,13 @@ import {
   type SupportTicketFormValues,
 } from "@/validations/support";
 import { authGuard } from "./service.action";
-import { getAuthSession } from "@/lib/auth-server";
+import { getAuthSession, resolveAccess } from "@/lib/auth-server";
 import { customAlphabet } from "nanoid";
 import { randomInt } from "node:crypto";
 import { getTicketIssuesController } from "@/controllers/support.controller";
 import { delCache, generateKey, invalidateNamespace } from "@/lib/cache";
+import { atomic, DbExecutor } from "@/lib/atomic";
+import { UserRole } from "@/lib/admin-types";
 
 type SupportRole = "user" | "provider";
 type ActionError = {
@@ -25,12 +27,6 @@ type ActionError = {
   message: string;
   errors?: Record<string, string>;
 };
-type ActionSuccess<T = undefined> = {
-  state: "success";
-  message: string;
-  data?: T;
-};
-type ActionResult<T = undefined> = ActionSuccess<T> | ActionError;
 
 type ActionResponse<T = null> = {
   success: boolean;
@@ -56,17 +52,19 @@ const reject = <T>(
   data: null,
 });
 
-/**
- * Who is calling. `userId` is always set because support_tickets.user_id is
- * NOT NULL; a provider acts through its owner user.
- */
+type NonProviderRole = Exclude<UserRole, "provider">;
+const isNonProvider = (r: UserRole): r is NonProviderRole => r !== "provider";
 type Actor =
-  | { role: "user" | "admin"; userId: string }
+  | { role: NonProviderRole; userId: string }
   | { role: "provider"; userId: string; providerId: string };
 
 // Rules
 /** A ticket can only be edited / deleted while its status is in this list. */
-const MUTABLE_STATUSES: readonly SupportStatus[] = ["open"];
+const MUTABLE_STATUSES: readonly SupportStatus[] = [
+  "open",
+  "in_progress",
+  "waiting_on_customer",
+];
 
 /** Categories each side may use (same lists as the UI, enforced again here). */
 const ROLE_CATEGORIES: Record<SupportRole, readonly SupportCategory[]> = {
@@ -93,9 +91,9 @@ const fail = (
 const UNAUTHORIZED = fail("Unauthorized");
 
 async function resolveActor(
-  role: SupportRole,
+  role: UserRole,
 ): Promise<{ actor: Actor } | { error: ActionError }> {
-  if (role === "provider") {
+  if (!isNonProvider(role)) {
     try {
       const guard = await authGuard("provider");
       if (guard.actorType !== "provider") return { error: UNAUTHORIZED };
@@ -112,10 +110,15 @@ async function resolveActor(
     }
   }
 
-  const session = await getAuthSession();
-  if (!session) return { error: UNAUTHORIZED };
+  // role is NonProviderRole from here on
+  const access = await resolveAccess({
+    claimedRole: role,
+    select: ["id"],
+  });
 
-  return { actor: { role: "user", userId: session.user.id } };
+  if (!access.allowed) return { error: fail(access.reason) };
+
+  return { actor: { role, userId: access.data.id } };
 }
 
 /**
@@ -194,6 +197,22 @@ async function findOwnedTicket(id: string, actor: Actor) {
 
   return ticket ?? null;
 }
+
+type DeleteRule = {
+  scope: (actor: Actor) => SQL | undefined;
+  statuses: readonly SupportStatus[];
+};
+
+const DELETE_RULES: Partial<Record<UserRole, DeleteRule>> = {
+  user: { scope: ownedBy, statuses: MUTABLE_STATUSES },
+  provider: { scope: ownedBy, statuses: MUTABLE_STATUSES },
+  admin: {
+    scope: () => undefined,
+    statuses: [...MUTABLE_STATUSES, "resolved"],
+  },
+};
+
+const getDeleteRule = (role: UserRole) => DELETE_RULES[role];
 
 // Actions --------------------
 
@@ -302,39 +321,59 @@ export async function updateSupportTicket(
   }
 }
 
+async function deleteTicketCascade(id: string, scope?: SQL, ex?: DbExecutor) {
+  return atomic(ex, async (tx) => {
+    await tx.delete(supportMessages).where(eq(supportMessages.ticketId, id));
+
+    const deleted = await tx
+      .delete(supportTickets)
+      .where(and(eq(supportTickets.id, id), scope))
+      .returning({ id: supportTickets.id });
+
+    if (deleted.length === 0) throw new Error("Ticket not found.");
+  });
+}
+
 export async function deleteSupportTicket(
-  role: SupportRole,
+  role: UserRole,
   id: string,
 ): Promise<ActionResponse> {
   const auth = await resolveActor(role);
   if ("error" in auth) return reject("Not authorized.");
   const { actor } = auth;
 
+  const rule = getDeleteRule(role);
+  if (!rule) return reject("Permission denied.");
+
   if (!UUID.test(id)) return reject("Invalid ticket ID.");
 
   try {
-    const ticket = await findOwnedTicket(id, actor);
+    const scope = rule.scope(actor);
+
+    const ticket = await db.query.supportTickets.findFirst({
+      where: and(eq(supportTickets.id, id), scope),
+      columns: { id: true, status: true, userId: true },
+    });
+
     if (!ticket) return reject("Ticket not found.");
-    if (!MUTABLE_STATUSES.includes(ticket.status)) {
+    if (!rule.statuses.includes(ticket.status)) {
       return reject("This ticket can no longer be deleted.");
     }
 
-    await db.transaction(async (tx) => {
-      await tx.delete(supportMessages).where(eq(supportMessages.ticketId, id));
-
-      await tx
-        .delete(supportTickets)
-        .where(and(eq(supportTickets.id, id), ownedBy(actor)));
-    });
+    await deleteTicketCascade(ticket.id, scope);
 
     // cache: revalidate here once caching lands
+    const ticketNS =
+      role === "admin"
+        ? invalidateNamespace(`ticket:${ticket.userId}`)
+        : invalidateNamespace(`ticket:${actor.userId}`);
     await Promise.all([
-      invalidateNamespace(`ticket:${actor.userId}`),
+      ticketNS,
+      invalidateNamespace("ticket:admin"),
       delCache(generateKey("ticket", "issue", id)),
     ]);
 
     return success("Ticket deleted.");
-    // return { state: "success", message: "Ticket deleted." };
   } catch (error) {
     console.error("[support] deleteSupportTicket", error);
     return reject("Couldn't delete the ticket. Try again.");

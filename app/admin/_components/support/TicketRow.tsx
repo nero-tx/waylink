@@ -260,8 +260,7 @@ function TicketRow({ ticket }: { ticket: SupportTicket }) {
 
     startTransition(async () => {
       try {
-        // chnage this later to allow admin to remove ticket by some rules.
-        const result = await deleteSupportTicket("user", ticket.id);
+        const result = await deleteSupportTicket("admin", ticket.id);
         if (!result.success) throw new Error(result.message);
 
         setDeleteDialogOpen(false);

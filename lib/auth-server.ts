@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { auth } from "./auth";
 import { cache } from "react";
 import { UserRole } from "./admin-types";
+import { User as SessionUser } from "@/lib/all-types";
 
 export const getAuthSession = cache(async (fresh: boolean = false) => {
   try {
@@ -19,7 +20,6 @@ export const getAuthSession = cache(async (fresh: boolean = false) => {
 
 // Types -----------------------------------
 type Session = NonNullable<Awaited<ReturnType<typeof getAuthSession>>>;
-type SessionUser = Session["user"];
 
 /** "all" = the full session, or an array of user fields to pick (the patch) */
 type Select = "all" | readonly (keyof SessionUser)[];
@@ -90,7 +90,7 @@ export async function resolveAccess<const S extends Select = "all">(
   const session = await getAuthSession(options.fresh);
   if (!session) return deny("unauthenticated");
 
-  const heldRoles = await getHeldRoles(session.user);
+  const heldRoles = await getHeldRoles(session.user as SessionUser);
 
   // 1. Verify the role the client claims
   let role: UserRole | null = null;
