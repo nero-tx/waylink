@@ -405,44 +405,73 @@ export function SupportTicketsEmpty({
   filtered,
   onReset,
   openDialog,
+  role,
 }: {
   filtered: boolean;
   onReset: () => void;
   openDialog: () => void;
+  role: "user" | "provider";
 }) {
+  const isUser = role === "user";
+
+  const accent = isUser ? "emerald" : "amber";
+
   return (
     <div className="px-4 py-14 text-center">
       <CircleDot className="mx-auto mb-3 size-8 text-muted-foreground" />
+
       {filtered ? (
         <>
-          <h3 className="mb-1 text-base font-semibold text-emerald-500">
+          <h3
+            className={cn(
+              "mb-1 text-base font-semibold",
+              isUser ? "text-emerald-500" : "text-amber-500",
+            )}
+          >
             No matching support tickets
           </h3>
+
           <p className="mb-4 text-sm text-muted-foreground">
             Try adjusting your status, category or priority filters.
           </p>
+
           <Button
             size="sm"
             variant="outline"
             onClick={onReset}
-            className="border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/5 hover:text-emerald-400"
+            className={cn(
+              isUser
+                ? "border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/5 hover:text-emerald-400"
+                : "border-amber-500/30 text-amber-500 hover:bg-amber-500/5 hover:text-amber-400",
+            )}
           >
             Reset filters
           </Button>
         </>
       ) : (
         <>
-          <h3 className="mb-1 text-base font-semibold text-emerald-500">
+          <h3
+            className={cn(
+              "mb-1 text-base font-semibold",
+              isUser ? "text-emerald-500" : "text-amber-500",
+            )}
+          >
             No open support tickets
           </h3>
+
           <p className="mb-4 text-sm text-muted-foreground">
             Open a ticket and our team will get back to you.
           </p>
+
           <Button
             size="sm"
             variant="ghost"
             onClick={openDialog}
-            className="text-emerald-500 hover:bg-emerald-500/5 hover:text-emerald-400"
+            className={cn(
+              isUser
+                ? "text-emerald-500 hover:bg-emerald-500/5 hover:text-emerald-400"
+                : "text-amber-500 hover:bg-amber-500/5 hover:text-amber-400",
+            )}
           >
             <Plus className="size-4" />
             New ticket
@@ -615,6 +644,21 @@ export function TicketsPaginationSkeleton() {
         <Skeleton className="size-9 rounded-md" />
         <Skeleton className="size-9 rounded-md" />
       </div>
+    </div>
+  );
+}
+
+export function SupportPageHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div>
+      <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+      <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }

@@ -99,7 +99,11 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
 
   const apiUrl = useMemo(
     () =>
-      buildSupportTicketsUrl(urlParams, { offset: page, limit: LIMIT }, {role ,admin: false}),
+      buildSupportTicketsUrl(
+        urlParams,
+        { offset: page, limit: LIMIT },
+        { role, admin: false },
+      ),
     [urlParams, page, role],
   );
 
@@ -172,6 +176,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
       filtered={hasActiveParams}
       onReset={handleReset}
       openDialog={openDialog}
+      role={role}
     />
   ) : (
     <ul
@@ -203,7 +208,12 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
         actions={
           <Button
             onClick={openDialog}
-            className="group cursor-pointer gap-2 bg-green-700 text-white transition-all duration-200 hover:bg-green-800 hover:shadow-md hover:shadow-green-700/20 dark:bg-green-600 dark:hover:bg-green-500"
+            className={cn(
+              "group cursor-pointer gap-2 text-white transition-all duration-200 hover:shadow-md",
+              role === "user"
+                ? "bg-green-700 hover:bg-green-800 hover:shadow-green-700/20 dark:bg-green-600 dark:hover:bg-green-500"
+                : "bg-amber-600 hover:bg-amber-700 hover:shadow-amber-600/20 dark:bg-amber-500 dark:hover:bg-amber-400",
+            )}
           >
             <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
             <span className="hidden sm:inline">New ticket</span>
@@ -215,7 +225,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
         ref={cardRef}
         className="scroll-mt-4 overflow-hidden rounded-md border text-card-foreground relative"
       >
-        <TopLoader active={showLoader} />
+        <TopLoader active={showLoader} role={role} />
         <p role="status" className="sr-only">
           {isRefreshing ? "Loading tickets" : ""}
         </p>
@@ -226,6 +236,7 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
             onChange={handleStatusChange}
             counts={counts}
             isLoading={isLoading}
+            variant={role === "provider" ? "amber" : "green"}
           />
         </div>
 
@@ -253,16 +264,30 @@ export function SupportTicketsView({ role }: { role: SupportRole }) {
   );
 }
 
-function TopLoader({ active }: { active: boolean }) {
+function TopLoader({
+  active,
+  role,
+}: {
+  active: boolean;
+  role: "user" | "provider";
+}) {
+  const isUser = role === "user";
+
   return (
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-green-700/10 transition-opacity duration-200",
+        "pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden transition-opacity duration-200",
+        isUser ? "bg-green-700/10" : "bg-amber-600/10",
         active ? "opacity-100" : "opacity-0",
       )}
     >
-      <div className="loader-bar h-full w-1/4 rounded-full bg-green-600 animate-[loader-slide_1.1s_ease-in-out_infinite]" />
+      <div
+        className={cn(
+          "loader-bar h-full w-1/4 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full",
+          isUser ? "bg-green-600" : "bg-amber-500",
+        )}
+      />
     </div>
   );
 }

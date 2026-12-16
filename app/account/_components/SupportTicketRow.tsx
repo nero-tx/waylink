@@ -121,6 +121,17 @@ export function SupportTicketRow({
     });
   };
 
+  const isUser = role === "user";
+  const accentStyles = {
+    selection: isUser ? "bg-green-500/10" : "bg-amber-500/10",
+    checkbox: isUser
+      ? "hover:border-green-500/70 data-[state=checked]:border-green-600 data-[state=checked]:bg-green-600 dark:data-[state=checked]:border-green-500 dark:data-[state=checked]:bg-green-500"
+      : "hover:border-amber-500/70 data-[state=checked]:border-amber-600 data-[state=checked]:bg-amber-600 dark:data-[state=checked]:border-amber-500 dark:data-[state=checked]:bg-amber-500",
+    link: isUser
+      ? "group-hover:text-green-700 dark:group-hover:text-green-400 decoration-green-600/50 dark:decoration-green-400/50"
+      : "group-hover:text-amber-700 dark:group-hover:text-amber-400 decoration-amber-600/50 dark:decoration-amber-400/50",
+  };
+
   return (
     <li
       className={`group relative list-none transition-opacity ${
@@ -131,7 +142,7 @@ export function SupportTicketRow({
       <div
         className={cn(
           "flex items-start gap-3 px-4 py-3.5 transition-colors",
-          selected ? "bg-green-500/10" : "hover:bg-muted/50",
+          selected ? accentStyles.selection : "hover:bg-muted/50",
         )}
       >
         {/* Single selection */}
@@ -142,7 +153,7 @@ export function SupportTicketRow({
             onSelect(checked === true ? ticket.id : null)
           }
           aria-label={`Select ticket #${ticket.ticketNumber}`}
-          className="mt-0.5 hover:border-emerald-500/70 data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600 dark:data-[state=checked]:border-emerald-500 dark:data-[state=checked]:bg-emerald-500"
+          className={cn("mt-0.5", accentStyles.checkbox)}
         />
 
         {/* Ticket details */}
@@ -160,11 +171,12 @@ export function SupportTicketRow({
                 <Link
                   href={`/account/support/${ticket.id}`}
                   aria-disabled={isPending}
-                  className={`text-sm font-semibold leading-snug transition-colors duration-200 sm:text-base ${
+                  className={cn(
+                    "text-sm font-semibold leading-snug transition-colors duration-200 underline-offset-4 sm:text-base",
                     isPending
                       ? "pointer-events-none"
-                      : "group-hover:text-green-700 dark:group-hover:text-green-400 group-hover:underline decoration-green-600/50 dark:decoration-green-400/50 underline-offset-4"
-                  }`}
+                      : cn("group-hover:underline", accentStyles.link),
+                  )}
                 >
                   {ticket.subject}
                 </Link>
