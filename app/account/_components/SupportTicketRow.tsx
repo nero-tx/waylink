@@ -83,6 +83,9 @@ const STATUS_ICON: Record<
 
 const Dot = () => <span aria-hidden>•</span>;
 
+const hrefDetails = (id: string, role: SupportRole) =>
+  `/account/support/${id}?source=${role}`;
+
 export function SupportTicketRow({
   ticket,
   selected,
@@ -169,7 +172,8 @@ export function SupportTicketRow({
               {/* Subject and badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/account/support/${ticket.id}`}
+                  // href={`/account/support/${ticket.id}`}
+                  href={hrefDetails(ticket.id, role)}
                   aria-disabled={isPending}
                   className={cn(
                     "text-sm font-semibold leading-snug transition-colors duration-200 underline-offset-4 sm:text-base",
@@ -247,7 +251,10 @@ export function SupportTicketRow({
               <DropdownMenuContent align="end" className="w-40">
                 {/* Edit */}
                 <DropdownMenuItem asChild disabled={isPending}>
-                  <Link href={`/account/support/${ticket.id}`}>
+                  <Link
+                    // href={`/account/support/${ticket.id}`}
+                    href={hrefDetails(ticket.id, role)}
+                  >
                     <CircleArrowOutUpRight className="size-4" />
                     View
                   </Link>

@@ -9,7 +9,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -21,15 +20,18 @@ import {
   MessagesSquare,
   RefreshCw,
   TriangleAlert,
+  ArrowLeftRight,
 } from "lucide-react";
 import { SupportTicket } from "@/lib/all-types";
 import { SupportTicketsResponse } from "../support/support-filters";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   RenderCategoryBadge,
   RenderPriorityBadge,
   RenderStatusPill,
 } from "./SupportElements";
+import { useAuthStore } from "@/stores/auth.store";
+import { SupportRole } from "./SupportTicketsView";
 
 interface SupportTicketsSheetProps {
   selectedTicketId?: string;
@@ -226,14 +228,20 @@ const EmptyState = memo(function EmptyState() {
 interface SheetBodyProps {
   selectedTicketId?: string;
   onSelect: (ticket: SupportTicket) => void;
+  role: SupportRole;
+  canSwitch: boolean;
+  onSwitchSource: () => void;
 }
 
 const SupportTicketsSheetBody = memo(function SupportTicketsSheetBody({
   selectedTicketId,
   onSelect,
+  role,
+  canSwitch,
+  onSwitchSource,
 }: SheetBodyProps) {
   const { data, error, isLoading, isFetching, refetch } =
-    useFetch<SupportTicketsResponse>("/api/support");
+    useFetch<SupportTicketsResponse>(`/api/support?role=${role}`);
 
   const { tickets, setTicket } = useSupportStore();
 
@@ -282,25 +290,44 @@ const SupportTicketsSheetBody = memo(function SupportTicketsSheetBody({
             </SheetDescription>
           </div>
 
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              onClick={handleRetry}
-              disabled={isFetching}
-              aria-label="Refresh tickets"
-            >
-              <RefreshCw
-                className={cn("size-4", isFetching && "animate-spin")}
-              />
-            </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            onClick={handleRetry}
+            disabled={isFetching}
+            aria-label="Refresh tickets"
+          >
+            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-          <MessagesSquare className="size-4 text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">
-            {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
-          </span>
+        <div className="flex items-center gap-3">
+          <div className="flex flex-1 items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+            <MessagesSquare className="size-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">
+              {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
+            </span>
+          </div>
+
+          {canSwitch && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onSwitchSource}
+              disabled={isFetching}
+              className={cn(
+                "gap-2 transition-all duration-200 cursor-pointer flex-1",
+                role === "provider"
+                  ? "border-amber-500/30 text-amber-600 hover:border-amber-500/50 hover:bg-amber-500/10 hover:text-amber-500 dark:text-amber-400"
+                  : "border-green-500/30 text-green-600 hover:border-green-500/50 hover:bg-green-500/10 hover:text-green-500 dark:text-green-400",
+              )}
+            >
+              <ArrowLeftRight className="size-3.5" />
+              Switch to {role === "provider" ? "User" : "Provider"}
+            </Button>
+          )}
         </div>
       </SheetHeader>
 
@@ -349,6 +376,16 @@ export const SupportTicketsSheet = memo(function SupportTicketsSheet({
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
   const router = useRouter();
+  const params = useSearchParams();
+  const authRole = useAuthStore((s) => s.user?.role);
+  const pathname = usePathname();
+
+  const isProvider = authRole === "provider";
+  const source = params.get("source")?.trim() as "user" | "provider";
+  const role: SupportRole =
+    isProvider && params.get("source")?.trim() === "provider"
+      ? "provider"
+      : "user";
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
@@ -360,11 +397,18 @@ export const SupportTicketsSheet = memo(function SupportTicketsSheet({
 
   const handleSelect = useCallback(
     (ticket: SupportTicket) => {
-      router.push(`/account/support/${ticket.id}`);
+      router.push(`/account/support/${ticket.id}?source=${role}`);
       handleOpenChange(false);
     },
     [handleOpenChange],
   );
+
+  const handleSwitchSource = useCallback(() => {
+    const next = role === "provider" ? "user" : "provider";
+    const nextParams = new URLSearchParams(params.toString());
+    nextParams.set("source", next);
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+  }, [role, params, pathname, router]);
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -375,6 +419,9 @@ export const SupportTicketsSheet = memo(function SupportTicketsSheet({
         <SupportTicketsSheetBody
           selectedTicketId={selectedTicketId}
           onSelect={handleSelect}
+          role={role}
+          canSwitch={isProvider}
+          onSwitchSource={handleSwitchSource}
         />
       </SheetContent>
     </Sheet>
