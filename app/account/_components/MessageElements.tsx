@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useState } from "react";
 import {
   CircleCheck,
   CalendarDays,
@@ -9,18 +9,15 @@ import {
   MessageSquare,
   Building2,
   Lock,
-  ArrowUp,
   PanelRight,
   Copy,
   Check,
   UserCheck,
   AlertCircle,
   Clock,
-  Loader2,
   AlertTriangle,
   List,
 } from "lucide-react";
-import { useSupportStore } from "@/stores/support.store";
 import type { SupportTicketConversation } from "@/lib/all-types";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +26,6 @@ import {
   RenderStatusPill,
 } from "./SupportElements";
 import { cn, formatTicketDate } from "@/lib/utils";
-import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { initials } from "@/lib/helpers";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,16 +33,15 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReopenTicketDialog } from "./ReopenTicketDialog";
 import { TicketStatusActions } from "./ChangeStatusButton";
+import { useAuthStore } from "@/stores/auth.store";
 
 type Ticket = SupportTicketConversation["ticket"];
-const MAX_LENGTH = 4000;
-const COUNTER_FROM = 3200;
 
 type TicketTopBarProps = {
   ticket: Ticket;
   showDetails?: boolean;
   onToggleDetails?: () => void;
-  setShowTickets: (v: boolean) => void;
+  setShowTickets?: (v: boolean) => void;
 };
 
 export function TicketTopBar({
@@ -55,7 +50,6 @@ export function TicketTopBar({
   onToggleDetails,
   setShowTickets,
 }: TicketTopBarProps) {
-  const closeTicket = useSupportStore((s) => s.closeTicket);
   const isClosed = ticket.status === "closed";
 
   return (
@@ -101,21 +95,30 @@ export function TicketTopBar({
             </Button>
           )}
 
-          <Button
-            onClick={() => setShowTickets(true)}
-            className="gap-1.5 text-xs cursor-pointer transition-all"
-            title="Toggle ticket details panel"
-          >
-            <List className="size-3.5" />
-            <span className="hidden md:inline">Tickets</span>
-          </Button>
+          {setShowTickets && (
+            <Button
+              onClick={() => setShowTickets(true)}
+              className="gap-1.5 text-xs cursor-pointer transition-all"
+              title="Toggle ticket details panel"
+            >
+              <List className="size-3.5" />
+              <span className="hidden md:inline">Tickets</span>
+            </Button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-export function TicketDetailsPanel({ ticket }: { ticket: Ticket }) {
+export function TicketDetailsPanel({
+  ticket,
+  hideAlerts,
+}: {
+  ticket: Ticket;
+  hideAlerts?: boolean;
+}) {
+  const user = useAuthStore((s) => s.user);
   const [copied, setCopied] = useState(false);
 
   const copyTicketNumber = () => {
@@ -242,27 +245,53 @@ export function TicketDetailsPanel({ ticket }: { ticket: Ticket }) {
             Support Contact
           </span>
 
-          <div className="flex items-center gap-2.5">
-            <Avatar className="size-8 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <Avatar className="size-9 shrink-0 rounded-xl ring-2 ring-border/50">
               {ticket.assignee?.image && (
                 <AvatarImage
                   src={ticket.assignee.image}
                   alt={ticket.assignee.name}
+                  className="rounded-xl object-cover"
                 />
               )}
-              <AvatarFallback className="text-xs bg-primary/10 text-primary">
+              <AvatarFallback className="rounded-xl bg-primary/10 text-primary text-xs font-bold">
                 {ticket.assignee ? initials(ticket.assignee.name) : "?"}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-foreground truncate">
-                {ticket.assignee?.name ?? "Support Agent"}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {ticket.assignee
-                  ? "Assigned Specialist"
-                  : "Awaiting assignment"}
-              </p>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {ticket.assignee?.name ?? "Unassigned"}
+                </p>
+
+                {user?.id === ticket.assignee?.id && (
+                  <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
+                    YOU
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full shrink-0",
+                    ticket.assignee ? "bg-emerald-500" : "bg-amber-500",
+                  )}
+                />
+                <p
+                  className={cn(
+                    "text-[11px] font-medium",
+                    ticket.assignee
+                      ? "text-muted-foreground"
+                      : "text-amber-600 dark:text-amber-500",
+                  )}
+                >
+                  {ticket.assignee
+                    ? "Assigned specialist"
+                    : "Awaiting assignment"}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -344,235 +373,24 @@ export function TicketDetailsPanel({ ticket }: { ticket: Ticket }) {
           )}
         </div>
 
-        <Alert variant="default" className="border-amber-500/30 bg-amber-500/5">
-          <AlertTriangle className="size-4 text-amber-500" />
+        {!hideAlerts && (
+          <Alert
+            variant="default"
+            className="border-amber-500/30 bg-amber-500/5"
+          >
+            <AlertTriangle className="size-4 text-amber-500" />
 
-          <AlertTitle>Message history mismatch</AlertTitle>
+            <AlertTitle>Message history mismatch</AlertTitle>
 
-          <AlertDescription className="text-muted-foreground">
-            The last message timestamp doesn't match the recorded timestamp.
-            This may indicate that a message has been deleted from this
-            conversation.
-          </AlertDescription>
-        </Alert>
+            <AlertDescription className="text-muted-foreground">
+              The last message timestamp doesn't match the recorded timestamp.
+              This may indicate that a message has been deleted from this
+              conversation.
+            </AlertDescription>
+          </Alert>
+        )}
       </div>
     </ScrollArea>
-  );
-}
-
-type ComposerProps = {
-  ticketId: string;
-  disabled?: boolean;
-  canWriteInternal?: boolean;
-  onSend: (body: string, isInternal: boolean) => Promise<boolean>;
-};
-
-export function MessageComposer({
-  ticketId,
-  disabled,
-  canWriteInternal,
-  onSend,
-}: ComposerProps) {
-  const [isPending, startTransition] = useTransition();
-  const [body, setBody] = useState("");
-  const [internal, setInternal] = useState(false);
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-  }, [body]);
-
-  if (disabled) {
-    return (
-      <div className="shrink-0 border-t border-border/70 bg-card/60 backdrop-blur-md p-3 sm:p-4">
-        <div className="mx-auto max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/40 p-3.5 px-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-muted text-muted-foreground shrink-0">
-              <Lock className="size-4" />
-            </div>
-            <div>
-              <p className="font-medium text-foreground text-xs sm:text-sm">
-                This ticket is closed
-              </p>
-              <p className="text-[11px] sm:text-xs text-muted-foreground">
-                Reopen this ticket to continue the conversation with support.
-              </p>
-            </div>
-          </div>
-
-          <ReopenTicketDialog ticketId={ticketId} />
-        </div>
-      </div>
-    );
-  }
-
-  const canSend =
-    body.trim().length > 0 && body.length <= MAX_LENGTH && !isPending;
-
-  const send = async () => {
-    if (!canSend || isPending) return;
-    const content = body.trim();
-
-    startTransition(async () => {
-      const sent = await onSend(content, canWriteInternal ? internal : false);
-      if (!sent) return;
-
-      setBody("");
-      ref.current?.focus();
-    });
-  };
-
-  return (
-    <div className="shrink-0 bg-background/95 backdrop-blur-md px-3 pb-3 sm:px-4">
-      <div className="w-full">
-        <div
-          className={cn(
-            "w-full mx-auto rounded-2xl border transition-all duration-150 overflow-hidden",
-            "focus-within:ring-2 focus-within:ring-primary/10",
-            internal
-              ? "border-amber-500/40 bg-amber-500/5 focus-within:border-amber-500/60"
-              : "border-border/80 bg-card/70 focus-within:border-primary/50",
-          )}
-        >
-          <Textarea
-            ref={ref}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            rows={1}
-            aria-label={internal ? "Internal note" : "Message"}
-            placeholder={
-              internal
-                ? "Add an internal staff note (hidden from customer)..."
-                : "Write your message..."
-            }
-            className="min-h-11 max-h-44 resize-none border-0 bg-transparent px-4 py-3 text-sm shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-0 rounded-none leading-relaxed"
-          />
-
-          <div className="flex items-center justify-between gap-3 border-t border-border/50 px-3 py-2.5">
-            <div className="flex min-w-0 flex-row flex-wrap gap-2">
-              {canWriteInternal && (
-                <div
-                  role="group"
-                  aria-label="Message type"
-                  className="inline-flex w-fit items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-1"
-                >
-                  <ModeButton
-                    active={!internal}
-                    onClick={() => setInternal(false)}
-                  >
-                    <MessageSquare className="size-3.5" />
-                    Public
-                  </ModeButton>
-
-                  <ModeButton
-                    active={internal}
-                    onClick={() => setInternal(true)}
-                  >
-                    <Lock className="size-3.5" />
-                    Internal
-                  </ModeButton>
-                </div>
-              )}
-
-              <p className="hidden items-center gap-1.5 text-[11px] text-muted-foreground/80 sm:flex">
-                <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-2xs">
-                  Enter
-                </kbd>
-                to send
-                <span className="text-muted-foreground/50">·</span>
-                <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-2xs">
-                  Shift + Enter
-                </kbd>
-                for new line
-              </p>
-            </div>
-
-            <div className="ms-auto flex shrink-0 items-center gap-3">
-              {body.length >= COUNTER_FROM && (
-                <span
-                  aria-live="polite"
-                  className={cn(
-                    "text-xs tabular-nums transition-colors",
-                    body.length > MAX_LENGTH
-                      ? "font-medium text-destructive"
-                      : body.length >= MAX_LENGTH * 0.9
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {body.length}/{MAX_LENGTH}
-                </span>
-              )}
-
-              <Button
-                type="button"
-                size="icon"
-                onClick={send}
-                disabled={!canSend || isPending}
-                aria-label={internal ? "Add internal note" : "Send message"}
-                className={cn(
-                  "size-9 rounded-full shadow-sm transition-all duration-150",
-                  "active:scale-95",
-                  internal
-                    ? [
-                        "bg-amber-600 text-white hover:bg-amber-700",
-                        "dark:bg-amber-500 dark:text-black dark:hover:bg-amber-400",
-                      ]
-                    : "bg-primary text-primary-foreground hover:bg-primary/90",
-                  !canSend && "cursor-not-allowed opacity-40",
-                )}
-              >
-                {isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <ArrowUp className="size-4" strokeWidth={2.5} />
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ModeButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-colors cursor-pointer",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        active
-          ? "bg-foreground text-background font-medium"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

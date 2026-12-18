@@ -4,7 +4,6 @@ import { SupportTicketConversation, SupportViewer } from "@/lib/all-types";
 import { useSupportStore } from "@/stores/support.store";
 import { useRef, useEffect, useState, useMemo } from "react";
 import {
-  MessageComposer,
   TicketDetailsPanel,
   TicketTopBar,
 } from "./MessageElements";
@@ -22,6 +21,7 @@ import {
 } from "@/actions/support.action";
 import { toast } from "sonner";
 import { SupportTicketsSheet } from "./SupportTicketsSheet";
+import { MessageComposer, SendInput } from "@/components/MessageComposer";
 
 function useViewer() {
   const user = useAuthStore((s) => s.user);
@@ -97,10 +97,10 @@ export function SupportConversationView({
     ? messages
     : messages.filter((m) => !m.isInternal);
 
-  const createMessage = async (
-    content: string,
-    internal?: boolean,
-  ): Promise<boolean> => {
+  const createMessage = async ({
+    content,
+    internal,
+  }: SendInput): Promise<boolean> => {
     try {
       const res = await addMessageAction(ticketId, content, internal);
       if (!res.success || !res.data) {
@@ -220,10 +220,12 @@ export function SupportConversationView({
 
           <div className="shrink-0 ">
             <MessageComposer
-              disabled={isClosed}
-              canWriteInternal={viewer.isStaff}
-              onSend={createMessage}
               ticketId={ticketId}
+              ticketUserId={ticket.userId}
+              assignedId={ticket.assigneeId}
+              closed={isClosed}
+              onSend={createMessage}
+              role="customer"
             />
           </div>
         </section>
