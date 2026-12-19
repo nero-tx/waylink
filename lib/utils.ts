@@ -468,7 +468,7 @@ export const compareDateRange = (
 export const formatTicketDate = (date: Date | string) => {
   const now = new Date();
 
-  return compareDateRange(date, now, "1m") ? timeAgo(date) : fmtDate(date);
+  return compareDateRange(date, now, "1w") ? timeAgo(date) : fmtDate(date);
 };
 
 export type UrlValue = string | number | boolean | string[] | null | undefined;

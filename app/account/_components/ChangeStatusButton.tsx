@@ -24,6 +24,11 @@ import { SupportStatus } from "@/lib/all-types";
 import { changeTicketStatus } from "@/actions/support.action";
 import { useSupportStore } from "@/stores/support.store";
 import { useAuthStore } from "@/stores/auth.store";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 type TicketActor = "customer" | "admin";
 const CUSTOMER_ROLES = ["user", "provider"];
@@ -207,19 +212,24 @@ function ChangeStatusButton({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant={triggerVariant}
-          size={size}
-          className={className}
-          disabled={disabled || isPending}
-        >
-          <Icon className="size-4" />
-          {action.label}
-        </Button>
-      </AlertDialogTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <AlertDialogTrigger asChild>
+            <Button
+              type="button"
+              variant={triggerVariant}
+              size={size}
+              className={className}
+              disabled={disabled || isPending}
+            >
+              <Icon className="size-4" />
+              <span className="hidden md:inline">{action.label}</span>
+            </Button>
+          </AlertDialogTrigger>
+        </TooltipTrigger>
 
+        <TooltipContent>{action.label}</TooltipContent>
+      </Tooltip>
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader className="items-center text-center gap-3">
           <div className="flex items-center justify-center gap-2.5">

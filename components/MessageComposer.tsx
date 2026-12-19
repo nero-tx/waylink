@@ -110,7 +110,7 @@ export function MessageComposer({
   if (closed) {
     return (
       <Notice
-        tone="muted"
+        tone="info"
         icon={<Lock className="size-5" />}
         title="This ticket is closed"
         text="Reopen this ticket to continue the conversation."
@@ -120,14 +120,10 @@ export function MessageComposer({
   }
 
   // Prevent users from handling their own tickets.
-  if (
-    ticketUserId === currentUserId &&
-    isAdmin &&
-    assignedId === ticketUserId
-  ) {
+  if (isAdmin && ticketUserId === currentUserId) {
     return (
       <Notice
-        tone="danger"
+        tone="warning"
         icon={<Lock className="size-5" />}
         title="You can't manage your own ticket"
         text="To maintain support integrity, you cannot handle a ticket you created."
@@ -335,6 +331,23 @@ function ModeButton({
   );
 }
 
+type NoticeTone = "info" | "warning" | "danger";
+
+const toneStyles: Record<NoticeTone, { box: string; icon: string }> = {
+  info: {
+    box: "border-blue-500/30 bg-blue-500/5",
+    icon: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  },
+  warning: {
+    box: "border-amber-500/30 bg-amber-500/5",
+    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  },
+  danger: {
+    box: "border-destructive/30 bg-destructive/5",
+    icon: "bg-destructive/10 text-destructive",
+  },
+};
+
 function Notice({
   tone,
   icon,
@@ -342,39 +355,30 @@ function Notice({
   text,
   action,
 }: {
-  tone: "muted" | "danger";
+  tone: NoticeTone;
   icon: React.ReactNode;
   title: string;
   text: string;
   action?: React.ReactNode;
 }) {
+  const styles = toneStyles[tone];
+
   return (
     <div className="shrink-0 border-t border-border/70 bg-card/60 p-3 backdrop-blur-md sm:p-4">
       <div
-        role="status"
+        role={tone === "danger" ? "alert" : "status"}
         className={cn(
-          "w-full flex flex-col items-center justify-between gap-3 rounded-xl border px-4 py-3.5 sm:flex-row",
-          tone === "danger"
-            ? "border-destructive/30 bg-destructive/5"
-            : "border-border/60 bg-muted/40",
+          "flex w-full flex-col items-center justify-between gap-3 rounded-xl border px-4 py-3.5 sm:flex-row",
+          styles.box,
         )}
       >
         <div className="flex items-center gap-2.5">
-          <div
-            className={cn(
-              "shrink-0 rounded-lg p-2",
-              tone === "danger"
-                ? "bg-destructive/10 text-destructive"
-                : "bg-muted text-muted-foreground",
-            )}
-          >
+          <div className={cn("shrink-0 rounded-lg p-2", styles.icon)}>
             {icon}
           </div>
           <div>
-            <p className="text-sm font-medium text-foreground sm:text-sm">
-              {title}
-            </p>
-            <p className="text-xs text-muted-foreground sm:text-xs">{text}</p>
+            <p className="text-sm font-medium text-foreground">{title}</p>
+            <p className="text-xs text-muted-foreground">{text}</p>
           </div>
         </div>
         {action}
