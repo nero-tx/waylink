@@ -4,7 +4,6 @@ import { useRef, useEffect, useState } from "react";
 import { SupportTicketConversation } from "@/lib/all-types";
 import { useSupportStore } from "@/stores/support.store";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { MessageSquare, UserPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/stores/auth.store";
 import {
@@ -18,7 +17,7 @@ import {
   TicketDetailsPanel,
   TicketTopBar,
 } from "@/app/account/_components/MessageElements";
-import { SupportMessageItem } from "@/app/account/_components/SupportMessageItem";
+import { SupportMessageList } from "@/components/SupportMessageList";
 
 const ConversationView = ({
   initial,
@@ -156,30 +155,13 @@ const ConversationView = ({
         >
           <ScrollArea className="flex-1 min-h-0 px-4 py-3 sm:px-6">
             <div className="flex w-full flex-col gap-0">
-              {messages.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <div className="flex size-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground mb-3">
-                    <MessageSquare className="size-6" />
-                  </div>
-                  <h3 className="font-semibold text-foreground text-sm">
-                    No messages yet
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground max-w-xs">
-                    Start the discussion by typing a message in the composer
-                    below.
-                  </p>
-                </div>
-              )}
-              {messages.map((message) => (
-                <SupportMessageItem
-                  key={message.id}
-                  message={message}
-                  isOwn={message.authorId === user?.id}
-                  readOnly={isClosed}
-                  onEdit={editMess}
-                  onDelete={delMessage}
-                />
-              ))}
+              <SupportMessageList
+                messages={messages}
+                readOnly={isClosed}
+                role="admin"
+                onEdit={editMess}
+                onDelete={delMessage}
+              />
               <div ref={endRef} />
             </div>
           </ScrollArea>

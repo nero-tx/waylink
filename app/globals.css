@@ -141,9 +141,9 @@
   --chat-ring: #0f5d5a38;
 
   /* internal notes (staff only) */
-  --chat-note: #fbf1d3;
-  --chat-note-border: #d4b34a;
-  --chat-note-fg: #5a4210;
+  --chat-note: #def3e6;
+  --chat-note-border: #4fae7b;
+  --chat-note-fg: #14532d;
 }
 
 .dark {
@@ -205,9 +205,9 @@
   --chat-composer-placeholder: #7f9a97;
   --chat-ring: #34a39e4d;
 
-  --chat-note: #342b14;
-  --chat-note-border: #8f7628;
-  --chat-note-fg: #f0dfa8;
+  --chat-note: #11271b;
+  --chat-note-border: #2f7a52;
+  --chat-note-fg: #a7e3c1;
 }
 
 @layer base {

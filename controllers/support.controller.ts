@@ -2,7 +2,11 @@ import { SupportTicketConversation } from "@/lib/all-types";
 import { getAuthSession } from "@/lib/auth-server";
 import { buildCacheKey, generateKey, getCache, setCache } from "@/lib/cache";
 import { getCurrentProvider } from "@/lib/provider-auth";
-import { listFullTickets, listTicketService, ticketIssues } from "@/services/support.service";
+import {
+  listFullTickets,
+  listTicketService,
+  ticketIssues,
+} from "@/services/support.service";
 
 type Actor =
   | { role: "user" | "admin"; userId: string }
@@ -78,16 +82,18 @@ export function listTicketsController(
 
 export async function getTicketIssuesController(
   id: string,
+  viewStaff?: boolean,
+  role: "admin" | "customer" = "customer",
 ): Promise<SupportTicketConversation | null> {
   const session = await getAuthSession();
   if (!session) throw new Error("Unauthorized");
 
-  const key = generateKey("ticket", "issue", id);
+  const key = generateKey("ticket", "issue", role, id);
   const cache = await getCache<SupportTicketConversation>(key);
 
   if (cache) return cache;
 
-  const data = await ticketIssues(id);
+  const data = await ticketIssues(id, viewStaff ?? false);
   if (data) await setCache(key, data, CACHEAVGTTL);
 
   return data;

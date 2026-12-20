@@ -154,6 +154,7 @@ export async function listTicketService(
 
 export async function ticketIssues(
   ticketId: string,
+  viewerIsStaff: boolean,
 ): Promise<SupportTicketConversation | null> {
   const result = await db.query.supportTickets.findFirst({
     where: (tickets, { eq }) => eq(tickets.id, ticketId),
@@ -162,6 +163,9 @@ export async function ticketIssues(
     },
     with: {
       messages: {
+        where: viewerIsStaff
+          ? undefined
+          : (m, { eq }) => eq(m.isInternal, false),
         orderBy: (m, { asc }) => asc(m.createdAt),
         with: {
           author: {

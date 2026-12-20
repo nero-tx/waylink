@@ -380,10 +380,14 @@ export async function deleteSupportTicket(
   }
 }
 
-export async function listTicketIssue(ticketId: string) {
+export async function listTicketIssue(
+  ticketId: string,
+  viewStaff?: boolean,
+  role: "admin" | "customer" = "customer",
+) {
   try {
     if (!ticketId) throw new Error("Missing Ticket ID.");
-    const data = await getTicketIssuesController(ticketId);
+    const data = await getTicketIssuesController(ticketId, viewStaff, role);
 
     if (!data) {
       return {

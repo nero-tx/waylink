@@ -172,7 +172,6 @@ export function SupportTicketRow({
               {/* Subject and badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  // href={`/account/support/${ticket.id}`}
                   href={hrefDetails(ticket.id, role)}
                   aria-disabled={isPending}
                   className={cn(
@@ -251,10 +250,7 @@ export function SupportTicketRow({
               <DropdownMenuContent align="end" className="w-40">
                 {/* Edit */}
                 <DropdownMenuItem asChild disabled={isPending}>
-                  <Link
-                    // href={`/account/support/${ticket.id}`}
-                    href={hrefDetails(ticket.id, role)}
-                  >
+                  <Link href={hrefDetails(ticket.id, role)}>
                     <CircleArrowOutUpRight className="size-4" />
                     View
                   </Link>

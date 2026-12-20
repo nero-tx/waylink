@@ -28,7 +28,7 @@ const reviveDates = (
 });
 
 const getConversation = cache(async (id: string) => {
-  const res = await listTicketIssue(id);
+  const res = await listTicketIssue(id ,true ,"admin");
 
   if (!res.ok || !res.data) {
     return {
