@@ -212,12 +212,7 @@ function ChangeStatusButton({
   const handleConfirm = () => {
     startTransition(async () => {
       try {
-        const res = await changeTicketStatus(
-          ticketId,
-          targetStatus,
-          role === "provider" ? "provider" : "user",
-          actor,
-        );
+        const res = await changeTicketStatus(ticketId, targetStatus, role as any);
 
         if (!res.success) {
           toast.error(res.message || "Failed to update ticket status.");

@@ -76,7 +76,7 @@ export function TicketTopBar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <TicketStatusActions ticket={ticket} size="default" />
           {isClosed && <ReopenTicketDialog ticketId={ticket.id} />}
 
@@ -85,7 +85,7 @@ export function TicketTopBar({
               variant={showDetails ? "secondary" : "outline"}
               onClick={onToggleDetails}
               className={cn(
-                "gap-1.5 text-xs cursor-pointer transition-all lg:hidden",
+                "gap-1.5 text-xs cursor-pointer transition-all lg:hidden rounded-full aspect-square md:aspect-auto",
                 showDetails && "bg-accent text-accent-foreground shadow-2xs",
               )}
               title="Toggle ticket details panel"
@@ -98,7 +98,7 @@ export function TicketTopBar({
           {setShowTickets && (
             <Button
               onClick={() => setShowTickets(true)}
-              className="gap-1.5 text-xs cursor-pointer transition-all"
+              className="gap-1.5 text-xs cursor-pointer transition-all rounded-full aspect-square md:aspect-auto"
               title="Toggle ticket details panel"
             >
               <List className="size-3.5" />

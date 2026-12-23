@@ -808,8 +808,7 @@ function canTransition(
 export const changeTicketStatus = async (
   ticketId: string,
   to: SupportStatus,
-  role: SupportRole,
-  as: TicketActor,
+  role: "user" | "admin" | "provider",
 ) => {
   const auth = await resolveActor(role);
   if ("error" in auth) return reject("Not authorized.");
@@ -817,21 +816,15 @@ export const changeTicketStatus = async (
 
   if (!UUID.test(ticketId)) return reject("Invalid ticket ID.");
 
-  const isCustomer = ["user", "provider"].includes(actor.role);
-  if ((isCustomer && as !== "customer") || (!isCustomer && as !== "admin")) {
-    return reject("Not authorized.");
-  }
-
-  const actorType: TicketActor = isCustomer ? "customer" : "admin";
+  const actorType: TicketActor = ["user", "provider"].includes(actor.role)
+    ? "customer"
+    : "admin";
 
   try {
-    const conditions = [eq(supportTickets.id, ticketId)];
-    if (isCustomer) conditions.push(eq(supportTickets.userId, actor.userId));
-
     const [ticket] = await db
       .select()
       .from(supportTickets)
-      .where(and(...conditions))
+      .where(eq(supportTickets.id, ticketId))
       .limit(1);
 
     if (!ticket) return reject("Ticket info not found.");
@@ -846,7 +839,7 @@ export const changeTicketStatus = async (
         status: to,
         closedAt: to === "closed" ? new Date() : null,
       })
-      .where(and(...conditions))
+      .where(eq(supportTickets.id, ticketId))
       .returning({ id: supportTickets.id });
 
     if (!updated) return reject("Failed to update ticket status.");
