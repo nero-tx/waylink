@@ -11,7 +11,6 @@ import { ProviderHeader } from "./_components/Sidebar";
 import { getCurrentProvider } from "@/lib/provider-auth";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/require-role";
-import { ProviderStatusGate } from "./_components/ProviderStatusGate";
 
 export const metadata: Metadata = {
   title: "Provider Dashboard | Waylink Travel & Experiences",
@@ -66,13 +65,7 @@ export default async function ProviderLayout({
                 <ProviderSidebar />
                 <SidebarInset className="flex flex-col min-w-0 flex-1">
                   <ProviderHeader />
-                  <main className="flex-1 w-full relative">
-                    {provider.status === "approved" ? (
-                      <>{children}</>
-                    ) : (
-                      <ProviderStatusGate provider={provider} role={role}/>
-                    )}
-                  </main>
+                  <main className="flex-1 w-full relative">{children}</main>
                 </SidebarInset>
               </div>
             </SidebarProvider>
