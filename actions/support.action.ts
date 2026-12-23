@@ -376,7 +376,10 @@ export async function deleteSupportTicket(
     await Promise.all([
       ticketNS,
       invalidateNamespace("ticket:admin"),
-      delCache(generateKey("ticket", "issue", id)),
+      invalidateCache([
+        generateKey("ticket", "issue", "customer", id),
+        generateKey("ticket", "issue", "admin", id),
+      ]),
     ]);
 
     return success("Ticket deleted.");
@@ -432,7 +435,6 @@ export const deleteMessageAction = async (
 
   try {
     const ticket = await findOwnedTicket(ticketId, actor);
-    const key = generateKey("ticket", "issue", ticketId);
 
     if (!ticket) return reject("Ticket not found.");
 
@@ -449,7 +451,10 @@ export const deleteMessageAction = async (
         ),
       );
 
-    await delCache(key);
+    await invalidateCache([
+      generateKey("ticket", "issue", "customer", ticketId),
+      generateKey("ticket", "issue", "admin", ticketId),
+    ]);
 
     return success("Message deleted successfully.");
   } catch (error) {
@@ -526,9 +531,14 @@ export const addMessageAction = async (
     });
 
     if (!message) return reject("Failed to create message.");
-    await invalidateCache([
-      generateKey("ticket", "issue", "customer", ticketId),
-      generateKey("ticket", "issue", "admin", ticketId),
+
+    await Promise.all([
+      invalidateNamespace(`ticket:${actor.userId}`),
+      invalidateNamespace(`ticket:admin`),
+      invalidateCache([
+        generateKey("ticket", "issue", "admin", ticketId),
+        generateKey("ticket", "issue", "customer", ticketId),
+      ]),
     ]);
 
     return success("Message sent successfully.", message);
@@ -587,6 +597,13 @@ export const adminMessageAction = async (
     await invalidateCache([
       generateKey("ticket", "issue", "customer", ticketId),
       generateKey("ticket", "issue", "admin", ticketId),
+    ]);
+    await Promise.all([
+      invalidateNamespace(`ticket:admin`),
+      invalidateCache([
+        generateKey("ticket", "issue", "admin", ticketId),
+        generateKey("ticket", "issue", "customer", ticketId),
+      ]),
     ]);
 
     return success("Message sent successfully.", message);
@@ -736,7 +753,15 @@ export const reopenTicketAction = async (
 
       return created;
     });
-    if (newTicket) await invalidateNamespace(`ticket:${actor.userId}`);
+    if (newTicket)
+      await Promise.all([
+        invalidateNamespace(`ticket:${actor.userId}`),
+        invalidateNamespace(`ticket:admin`),
+        invalidateCache([
+          generateKey("ticket", "issue", "admin", newTicket.id),
+          generateKey("ticket", "issue", "customer", newTicket.id),
+        ]),
+      ]);
 
     return success("A new ticket has been created successfully.", newTicket.id);
   } catch (error) {
@@ -755,19 +780,19 @@ const TRANSACTIONS: Record<
 > = {
   open: {
     customer: ["closed"],
-    admin: ["waiting_on_customer", "resolved", "in_progress"],
+    admin: ["waiting_on_customer", "resolved", "in_progress", "closed"],
   },
   in_progress: {
     customer: ["closed"],
-    admin: ["waiting_on_customer", "resolved"],
+    admin: ["waiting_on_customer", "resolved", "closed"],
   },
   waiting_on_customer: {
     customer: ["in_progress", "closed"],
-    admin: ["resolved"],
+    admin: ["in_progress", "resolved", "closed"],
   },
   resolved: {
     customer: ["closed", "in_progress"],
-    admin: ["in_progress", "waiting_on_customer"],
+    admin: ["in_progress", "waiting_on_customer", "closed"],
   },
   closed: {},
 };
@@ -828,7 +853,11 @@ export const changeTicketStatus = async (
 
     await Promise.all([
       invalidateNamespace(`ticket:${actor.userId}`),
-      delCache(generateKey("ticket", "issue", updated.id)),
+      invalidateNamespace(`ticket:admin`),
+      invalidateCache([
+        generateKey("ticket", "issue", "admin", updated.id),
+        generateKey("ticket", "issue", "customer", updated.id),
+      ]),
     ]);
 
     return success("Ticket updated successfully.", updated.id);
@@ -887,7 +916,10 @@ export const assignTicketTo = async (ticketId: string) => {
     await Promise.all([
       invalidateNamespace(`ticket:${updated.userId}`),
       invalidateNamespace(`ticket:admin`),
-      delCache(generateKey("ticket", "issue", updated.id)),
+      invalidateCache([
+        generateKey("ticket", "issue", "admin", updated.id),
+        generateKey("ticket", "issue", "customer", updated.id),
+      ]),
     ]);
 
     return success("Ticket assigned to you successfully.");

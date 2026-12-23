@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition, ComponentProps, useMemo } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
 import { toast } from "sonner";
 import {
   Loader2,
   CheckCircle2,
   CircleX,
   MessageSquare,
+  Play,
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,30 +39,29 @@ const STATUS_TRANSITIONS: Record<
 > = {
   open: {
     customer: ["closed"],
-    admin: ["waiting_on_customer", "resolved"],
+    admin: ["in_progress", "waiting_on_customer", "resolved", "closed"],
   },
   in_progress: {
     customer: ["closed"],
-    admin: ["waiting_on_customer", "resolved"],
+    admin: ["waiting_on_customer", "resolved", "closed"],
   },
   waiting_on_customer: {
     customer: ["in_progress", "closed"],
-    admin: ["resolved"],
+    admin: ["in_progress", "resolved", "closed"],
   },
   resolved: {
-    customer: ["closed", "in_progress"],
-    admin: ["in_progress", "waiting_on_customer"],
+    customer: ["in_progress", "closed"],
+    admin: ["in_progress", "waiting_on_customer", "closed"],
   },
   closed: {},
 };
 
-function canTransition(
-  current: SupportStatus,
-  next: SupportStatus,
-  actor: TicketActor,
-): boolean {
-  return STATUS_TRANSITIONS[current][actor]?.includes(next) ?? false;
-}
+const ACTION_ORDER: SupportStatus[] = [
+  "in_progress",
+  "waiting_on_customer",
+  "resolved",
+  "closed",
+];
 
 type ActionConfig = {
   label: string;
@@ -70,64 +70,7 @@ type ActionConfig = {
   icon: React.ElementType;
   tone: "danger" | "success" | "info" | "neutral";
   title: string;
-  description: Record<TicketActor, string>;
-};
-
-const STATUS_ACTIONS: Partial<Record<SupportStatus, ActionConfig>> = {
-  closed: {
-    label: "Close ticket",
-    confirmLabel: "Yes, close ticket",
-    pendingLabel: "Closing...",
-    icon: CircleX,
-    tone: "danger",
-    title: "Close this ticket?",
-    description: {
-      customer:
-        "Closing this ticket means you won't be able to reply or reopen it. If you need more help later, you'll have to create a new ticket.",
-      admin:
-        "This ticket will be permanently closed and no further replies will be possible.",
-    },
-  },
-  resolved: {
-    label: "Resolve ticket",
-    confirmLabel: "Mark as resolved",
-    pendingLabel: "Resolving...",
-    icon: CheckCircle2,
-    tone: "success",
-    title: "Mark this ticket as resolved?",
-    description: {
-      customer: "This will mark your issue as resolved.",
-      admin:
-        "The customer will be notified that their issue has been resolved. They can still reopen it if the problem persists.",
-    },
-  },
-  waiting_on_customer: {
-    label: "Request information",
-    confirmLabel: "Request information",
-    pendingLabel: "Sending...",
-    icon: MessageSquare,
-    tone: "info",
-    title: "Request more information?",
-    description: {
-      customer: "This will mark the ticket as waiting on your response.",
-      admin:
-        "The ticket will be set to “Waiting on customer” and the customer will be asked to provide more details.",
-    },
-  },
-  in_progress: {
-    label: "Reopen ticket",
-    confirmLabel: "Reopen ticket",
-    pendingLabel: "Reopening...",
-    icon: RotateCcw,
-    tone: "neutral",
-    title: "Reopen this ticket?",
-    description: {
-      customer:
-        "By confirming, your ticket will be moved to In Progress. This means our support team will review your issue, take care of it, and keep you updated through this conversation.",
-      admin:
-        "The ticket will be moved to In Progress, indicating that you are actively reviewing and handling this issue.",
-    },
-  },
+  description: string;
 };
 
 const TONE_STYLES: Record<ActionConfig["tone"], string> = {
@@ -137,50 +80,136 @@ const TONE_STYLES: Record<ActionConfig["tone"], string> = {
   neutral: "bg-muted text-foreground",
 };
 
-type Props = {
+const TRIGGER_BASE =
+  "rounded-full border font-medium shadow-none transition-[color,background-color,border-color,transform] active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none";
+
+const TRIGGER_STYLES: Record<ActionConfig["tone"], string> = {
+  danger:
+    "border-destructive/30 bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/30 dark:border-destructive/40 dark:bg-transparent dark:hover:bg-destructive/20",
+  success:
+    "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-800 focus-visible:ring-emerald-500/30 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300",
+  info: "border-sky-500/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 hover:text-sky-800 focus-visible:ring-sky-500/30 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-400 dark:hover:bg-sky-500/20 dark:hover:text-sky-300",
+  neutral:
+    "border-border bg-muted text-foreground hover:bg-muted/70 hover:text-foreground dark:border-border dark:bg-muted dark:hover:bg-muted/70",
+};
+
+const CONFIRM_STYLES: Record<ActionConfig["tone"], string> = {
+  danger: "",
+  success: "bg-emerald-700 text-white hover:bg-emerald-800",
+  info: "bg-sky-700 text-white hover:bg-sky-800",
+  neutral: "",
+};
+
+function getActionConfig(
+  current: SupportStatus,
+  target: SupportStatus,
+  actor: TicketActor,
+): ActionConfig | null {
+  const isAdmin = actor === "admin";
+
+  switch (target) {
+    case "closed":
+      return {
+        label: "Close ticket",
+        confirmLabel: "Close ticket",
+        pendingLabel: "Closing...",
+        icon: CircleX,
+        tone: "danger",
+        title: "Close this ticket?",
+        description: isAdmin
+          ? "This ticket will be permanently closed and no further replies will be possible."
+          : "You won't be able to reply to or reopen this ticket. If you need more help, you'll have to create a new one.",
+      };
+
+    case "resolved":
+      return {
+        label: "Resolve ticket",
+        confirmLabel: "Mark as resolved",
+        pendingLabel: "Resolving...",
+        icon: CheckCircle2,
+        tone: "success",
+        title: "Mark this ticket as resolved?",
+        description:
+          "The customer can still reopen it if the problem persists.",
+      };
+
+    case "waiting_on_customer":
+      return {
+        label: "Customer reply",
+        confirmLabel: "Request customer reply",
+        pendingLabel: "Sending request...",
+        icon: MessageSquare,
+        tone: "info",
+        title: "Request a customer response?",
+        description:
+          "The ticket will be moved to Waiting on Customer. The customer will be notified that additional information is needed before the support team can proceed.",
+      };
+
+    case "in_progress": {
+      const isReopen = current === "resolved";
+      const label = isReopen
+        ? "Reopen ticket"
+        : current === "open"
+          ? "Start working"
+          : "Resume ticket";
+
+      return {
+        label,
+        confirmLabel: label,
+        pendingLabel: "Updating...",
+        icon: isReopen ? RotateCcw : Play,
+        tone: "neutral",
+        title: `${label}?`,
+        description: isAdmin
+          ? "The ticket will be marked as In Progress and handled by the support team."
+          : "The ticket will go back to In Progress so the support team can continue working on it.",
+      };
+    }
+
+    default:
+      return null;
+  }
+}
+
+type ButtonStyleProps = Pick<
+  ComponentProps<typeof Button>,
+  "variant" | "size" | "className"
+>;
+
+type ChangeStatusButtonProps = {
   ticketId: string;
   currentStatus: SupportStatus;
   targetStatus: SupportStatus;
+  role: string;
   disabled?: boolean;
-} & Pick<ComponentProps<typeof Button>, "variant" | "size" | "className">;
+} & ButtonStyleProps;
 
 function ChangeStatusButton({
   ticketId,
   currentStatus,
   targetStatus,
+  role,
   disabled,
   variant,
   size = "sm",
   className,
-}: Props) {
+}: ChangeStatusButtonProps) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const updateTicket = useSupportStore((state) => state.updateTicket);
-  const user = useAuthStore((s) => s.user);
 
-  const action = STATUS_ACTIONS[targetStatus];
-  if (!user || !action) return null;
-
-  const role = user.role;
   const actor = getActorType(role);
-
-  if (!canTransition(currentStatus, targetStatus, actor)) return null;
+  const action = getActionConfig(currentStatus, targetStatus, actor);
+  if (!action) return null;
 
   const Icon = action.icon;
-  const triggerVariant =
-    variant ?? (action.tone === "danger" ? "destructive" : "outline");
 
   const handleOpenChange = (next: boolean) => {
     // Don't allow dismissing while the request is in flight
-    if (isPending) return;
-    setOpen(next);
+    if (!isPending) setOpen(next);
   };
 
-  const handleConfirm = (e: React.MouseEvent) => {
-    // Keep the dialog open until the request finishes
-    e.preventDefault();
-    if (isPending) return;
-
+  const handleConfirm = () => {
     startTransition(async () => {
       try {
         const res = await changeTicketStatus(
@@ -196,10 +225,10 @@ function ChangeStatusButton({
         }
 
         toast.success(res.message || "Ticket status updated.");
-        updateTicket(ticketId, { status: targetStatus });
         setOpen(false);
+        updateTicket(ticketId, { status: targetStatus });
       } catch (err) {
-        console.error("Change ticket status error: ", err);
+        console.error("Change ticket status error:", err);
         toast.error("Something went wrong. Please try again.");
       }
     });
@@ -210,9 +239,16 @@ function ChangeStatusButton({
       <AlertDialogTrigger asChild>
         <Button
           type="button"
-          variant={triggerVariant}
+          variant={variant ?? "outline"}
           size={size}
-          className={className}
+          className={cn(
+            TRIGGER_BASE,
+            !variant && TRIGGER_STYLES[action.tone],
+            className,
+            "aspect-square p-0 has-[>svg]:p-0 md:aspect-auto md:px-3 md:has-[>svg]:px-2.5",
+          )}
+          aria-label={action.label}
+          title={action.label}
           disabled={disabled || isPending}
         >
           <Icon className="size-4" />
@@ -221,7 +257,7 @@ function ChangeStatusButton({
       </AlertDialogTrigger>
 
       <AlertDialogContent className="sm:max-w-md">
-        <AlertDialogHeader className="items-center text-center gap-3">
+        <AlertDialogHeader className="items-center gap-3 text-center">
           <div className="flex items-center justify-center gap-2.5">
             <div
               className={cn(
@@ -231,14 +267,13 @@ function ChangeStatusButton({
             >
               <Icon className="size-5" />
             </div>
-
             <AlertDialogTitle className="text-lg font-semibold tracking-tight">
               {action.title}
             </AlertDialogTitle>
           </div>
 
           <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
-            {action.description[actor]}
+            {action.description}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -255,6 +290,7 @@ function ChangeStatusButton({
             type="button"
             variant={action.tone === "danger" ? "destructive" : "default"}
             disabled={isPending}
+            className={CONFIRM_STYLES[action.tone]}
             onClick={handleConfirm}
           >
             {isPending ? (
@@ -270,50 +306,29 @@ function ChangeStatusButton({
   );
 }
 
-// Display order: constructive actions first, destructive last
-const ACTION_ORDER: SupportStatus[] = [
-  "in_progress",
-  "waiting_on_customer",
-  "resolved",
-  "closed",
-];
-
-function getAvailableTransitions(
-  current: SupportStatus,
-  role: string,
-): SupportStatus[] {
-  const actor = getActorType(role);
-  const allowed = STATUS_TRANSITIONS[current][actor] ?? [];
-
-  return ACTION_ORDER.filter(
-    (status) => allowed.includes(status) && status in STATUS_ACTIONS,
-  );
-}
-
-type MainProps = {
+type TicketStatusActionsProps = {
   ticket: { id: string; status: SupportStatus };
   /** Hide specific actions, e.g. ["closed"] on a compact card */
   exclude?: SupportStatus[];
-  className?: string;
-} & Pick<Props, "variant" | "size">;
+  disabled?: boolean;
+} & ButtonStyleProps;
 
 export function TicketStatusActions({
   ticket,
   exclude,
+  disabled,
   className,
   variant,
   size,
-}: MainProps) {
+}: TicketStatusActionsProps) {
   const role = useAuthStore((s) => s.user?.role);
+  if (!role) return null;
 
-  const targets = useMemo(() => {
-    if (!role) return [];
-    return getAvailableTransitions(ticket.status, role).filter(
-      (status) => !exclude?.includes(status),
-    );
-  }, [ticket.status, role, exclude]);
+  const allowed = STATUS_TRANSITIONS[ticket.status]?.[getActorType(role)] ?? [];
+  const targets = ACTION_ORDER.filter(
+    (status) => allowed.includes(status) && !exclude?.includes(status),
+  );
 
-  // Nothing to do (e.g. ticket is closed, or the role has no transitions)
   if (targets.length === 0) return null;
 
   return (
@@ -324,6 +339,8 @@ export function TicketStatusActions({
           ticketId={ticket.id}
           currentStatus={ticket.status}
           targetStatus={status}
+          role={role}
+          disabled={disabled}
           variant={variant}
           size={size}
         />
