@@ -11,8 +11,6 @@ import { ProviderHeader } from "./_components/Sidebar";
 import { getCurrentProvider } from "@/lib/provider-auth";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/require-role";
-import { ProviderStatusGate } from "./_components/ProviderStatusGate";
-import { AuthProvider } from "@/components/providers/AuthProvider";
 
 export const metadata: Metadata = {
   title: "Provider Dashboard | Waylink Travel & Experiences",
@@ -49,38 +47,30 @@ export default async function ProviderLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>
-            <ProviderTypeProvider
-              initialType={provider?.serviceType}
-              provider={provider}
-              user={user}
-              role={role}
+          <ProviderTypeProvider
+            initialType={provider?.serviceType}
+            provider={provider}
+            user={user}
+            role={role}
+          >
+            <SidebarProvider
+              style={
+                {
+                  "--sidebar-width": "calc(var(--spacing) * 72)",
+                  "--header-height": "calc(var(--spacing) * 12)",
+                } as React.CSSProperties
+              }
             >
-              <SidebarProvider
-                style={
-                  {
-                    "--sidebar-width": "calc(var(--spacing) * 72)",
-                    "--header-height": "calc(var(--spacing) * 12)",
-                  } as React.CSSProperties
-                }
-              >
-                <div className="flex min-h-screen w-full bg-background">
-                  <ProviderSidebar />
-                  <SidebarInset className="flex flex-col min-w-0 flex-1">
-                    <ProviderHeader />
-                    <main className="flex-1 w-full relative">
-                      {provider.status === "approved" ? (
-                        <>{children}</>
-                      ) : (
-                        <ProviderStatusGate provider={provider} role={role} />
-                      )}
-                    </main>
-                  </SidebarInset>
-                </div>
-              </SidebarProvider>
-            </ProviderTypeProvider>
-            <ThemedToaster />
-          </AuthProvider>
+              <div className="flex min-h-screen w-full bg-background">
+                <ProviderSidebar />
+                <SidebarInset className="flex flex-col min-w-0 flex-1">
+                  <ProviderHeader />
+                  <main className="flex-1 w-full relative">{children}</main>
+                </SidebarInset>
+              </div>
+            </SidebarProvider>
+          </ProviderTypeProvider>
+          <ThemedToaster />
         </ThemeProvider>
       </body>
     </html>
