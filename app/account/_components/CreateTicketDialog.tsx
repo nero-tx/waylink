@@ -59,6 +59,8 @@ import { cn } from "@/lib/utils";
 import type { SupportCategory, SupportPriority } from "@/lib/all-types";
 import {
   supportTicketSchema,
+  UpdateTicketForm,
+  updateTicketSchema,
   type SupportTicketFormValues,
 } from "@/validations/support";
 import {
@@ -188,8 +190,10 @@ export function CreateTicketDialog({
   const isEdit = Boolean(ticket);
   const [tab, setTab] = useState<"write" | "preview">("write");
 
-  const form = useForm<SupportTicketFormValues>({
-    resolver: zodResolver(supportTicketSchema),
+  const form = useForm({
+    resolver: zodResolver(
+      isEdit ? updateTicketSchema : supportTicketSchema,
+    ) as any,
     defaultValues: ticket ?? supportTicketDefaults,
     mode: "onSubmit",
   });
@@ -213,7 +217,7 @@ export function CreateTicketDialog({
     onOpenChange(next);
   };
 
-  const submit = async (values: SupportTicketFormValues) => {
+  const submit = async (values: SupportTicketFormValues | UpdateTicketForm) => {
     try {
       await onSubmit(values);
       toast.success(isEdit ? "Ticket updated." : "Created Successfully.");
@@ -413,67 +417,72 @@ export function CreateTicketDialog({
             </div>
 
             {/* Description (write / preview) */}
-            <FormField
-              control={form.control}
-              name="body"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormLabel>
-                    Description <span className="text-destructive">*</span>
-                  </FormLabel>
+            {!isEdit && (
+              <FormField
+                control={form.control}
+                name="body"
+                render={({ field }) => (
+                  <FormItem className="space-y-1.5">
+                    <FormLabel>
+                      Description <span className="text-destructive">(optional)</span>
+                    </FormLabel>
 
-                  <Tabs
-                    value={tab}
-                    onValueChange={(v) => setTab(v as "write" | "preview")}
-                    className="gap-0 overflow-hidden rounded-md border"
-                  >
-                    <div className="flex items-center justify-between border-b bg-muted/40 px-2 py-1.5">
-                      <TabsList className="h-8">
-                        <TabsTrigger value="write" className="gap-1.5 text-xs">
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Write
-                        </TabsTrigger>
-                        <TabsTrigger
-                          value="preview"
-                          className="gap-1.5 text-xs"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Preview
-                        </TabsTrigger>
-                      </TabsList>
-                      <span className="hidden pr-2 text-[11px] text-muted-foreground sm:inline">
-                        Compose your message — clean, professional.
-                      </span>
-                    </div>
-
-                    <TabsContent value="write" className="m-0 p-3">
-                      <FormControl>
-                        <Textarea
-                          rows={8}
-                          placeholder="Describe your issue in detail. Include transaction IDs, timestamps, or steps to reproduce..."
-                          className="min-h-30 resize-y"
-                          {...field}
-                        />
-                      </FormControl>
-                    </TabsContent>
-
-                    <TabsContent value="preview" className="m-0 p-3">
-                      <div className="min-h-40 whitespace-pre-wrap rounded-md border bg-background p-3 text-sm">
-                        {field.value.trim() ? (
-                          field.value
-                        ) : (
-                          <span className="italic text-muted-foreground">
-                            Nothing to preview yet. Switch to Write to describe
-                            your issue.
-                          </span>
-                        )}
+                    <Tabs
+                      value={tab}
+                      onValueChange={(v) => setTab(v as "write" | "preview")}
+                      className="gap-0 overflow-hidden rounded-md border"
+                    >
+                      <div className="flex items-center justify-between border-b bg-muted/40 px-2 py-1.5">
+                        <TabsList className="h-8">
+                          <TabsTrigger
+                            value="write"
+                            className="gap-1.5 text-xs"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Write
+                          </TabsTrigger>
+                          <TabsTrigger
+                            value="preview"
+                            className="gap-1.5 text-xs"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Preview
+                          </TabsTrigger>
+                        </TabsList>
+                        <span className="hidden pr-2 text-[11px] text-muted-foreground sm:inline">
+                          Compose your message — clean, professional.
+                        </span>
                       </div>
-                    </TabsContent>
-                  </Tabs>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+
+                      <TabsContent value="write" className="m-0 p-3">
+                        <FormControl>
+                          <Textarea
+                            rows={8}
+                            placeholder="Describe your issue in detail. Include transaction IDs, timestamps, or steps to reproduce..."
+                            className="min-h-30 resize-y"
+                            {...field}
+                          />
+                        </FormControl>
+                      </TabsContent>
+
+                      <TabsContent value="preview" className="m-0 p-3">
+                        <div className="min-h-40 whitespace-pre-wrap rounded-md border bg-background p-3 text-sm">
+                          {field.value?.trim() ? (
+                            field.value
+                          ) : (
+                            <span className="italic text-muted-foreground">
+                              Nothing to preview yet. Switch to Write to
+                              describe your issue.
+                            </span>
+                          )}
+                        </div>
+                      </TabsContent>
+                    </Tabs>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             {/* Provider context alert */}
             {provider && (

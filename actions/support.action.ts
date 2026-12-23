@@ -11,6 +11,8 @@ import type {
 } from "@/lib/all-types";
 import {
   supportTicketSchema,
+  UpdateTicketForm,
+  updateTicketSchema,
   type SupportTicketFormValues,
 } from "@/validations/support";
 import { authGuard } from "./service.action";
@@ -26,6 +28,7 @@ import {
 } from "@/lib/cache";
 import { atomic, DbExecutor } from "@/lib/atomic";
 import { UserRole } from "@/lib/admin-types";
+import z from "zod";
 
 type SupportRole = "user" | "provider";
 type ActionError = {
@@ -142,11 +145,12 @@ function generateTicketNumber(min = 6, max = 10): string {
 }
 
 /** Never trust the client: re-validate with the same schema + role rules. */
-function validate(
+function validate<S extends z.ZodType<{ category: SupportCategory }>>(
   actor: Actor,
   input: unknown,
-): { values: SupportTicketFormValues } | { error: ActionError } {
-  const parsed = supportTicketSchema.safeParse(input);
+  schema: S,
+): { values: z.output<S> } | { error: ActionError } {
+  const parsed = schema.safeParse(input);
 
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -158,11 +162,9 @@ function validate(
     };
   }
 
-  if (
-    !ROLE_CATEGORIES[actor.role === "admin" ? "user" : actor.role].includes(
-      parsed.data.category,
-    )
-  ) {
+  const role = actor.role === "admin" ? "user" : actor.role;
+
+  if (!ROLE_CATEGORIES[role].includes(parsed.data.category)) {
     return {
       error: fail("This category isn't available for your account.", {
         category: "Select a different category.",
@@ -230,7 +232,7 @@ export async function createSupportTicket(
   if ("error" in auth) return reject("Not authorized.");
   const { actor } = auth;
 
-  const checked = validate(actor, input);
+  const checked = validate(actor, input, supportTicketSchema);
   if ("error" in checked) return reject(checked.error.message);
   const { values } = checked;
 
@@ -250,11 +252,13 @@ export async function createSupportTicket(
         .returning();
 
       // the description is the first message of the ticket
-      await tx.insert(supportMessages).values({
-        ticketId: created.id,
-        authorId: actor.userId,
-        body: values.body,
-      });
+      if (values.body) {
+        await tx.insert(supportMessages).values({
+          ticketId: created.id,
+          authorId: actor.userId,
+          body: values.body,
+        });
+      }
 
       return created;
     });
@@ -279,7 +283,7 @@ export async function updateSupportTicket(
 
   if (!UUID.test(id)) return reject("Ticket not found.");
 
-  const checked = validate(actor, input);
+  const checked = validate(actor, input, updateTicketSchema);
   if ("error" in checked) return reject(checked.error.message);
   const { values } = checked;
 
@@ -290,34 +294,17 @@ export async function updateSupportTicket(
       return reject("This ticket can no longer be edited.");
     }
 
-    await db.transaction(async (tx) => {
-      const [_, [first]] = await Promise.all([
-        tx
-          .update(supportTickets)
-          .set({
-            subject: values.subject,
-            category: values.category,
-            priority: values.priority,
-          })
-          .where(and(eq(supportTickets.id, id), ownedBy(actor))),
+    const [result] = await db
+      .update(supportTickets)
+      .set({
+        subject: values.subject,
+        category: values.category,
+        priority: values.priority,
+      })
+      .where(and(eq(supportTickets.id, id), ownedBy(actor)))
+      .returning();
 
-        // editing the description edits the ticket's first message
-        tx
-          .select({ id: supportMessages.id })
-          .from(supportMessages)
-          .where(eq(supportMessages.ticketId, id))
-          .orderBy(asc(supportMessages.createdAt))
-          .limit(1),
-      ]);
-
-      if (first)
-        return await tx
-          .update(supportMessages)
-          .set({ body: values.body })
-          .where(eq(supportMessages.id, first.id))
-          .returning({ id: supportMessages.id });
-    });
-
+    if (!result) return reject("Faild update the ticket");
     // cache: revalidate here once caching lands
     await invalidateNamespace(`ticket:${actor.userId}`);
     return success("Ticket updated.");

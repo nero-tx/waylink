@@ -29,12 +29,16 @@ export const supportTicketSchema = z.object({
   body: z
     .string()
     .trim()
-    .min(1, "Description is required.")
-    .min(10, "Please describe the issue in at least 10 characters.")
-    .max(5000, "Description must be 5000 characters or less."),
+    .max(5000, "Description must be 5000 characters or less.")
+    .optional(),
   category: z.enum(SUPPORT_CATEGORIES, { message: "Select a category." }),
   priority: z.enum(SUPPORT_PRIORITIES, { message: "Select a priority." }),
   providerId: z.uuid().optional(),
 });
 
+export const updateTicketSchema = supportTicketSchema
+  .pick({ subject: true, category: true, priority: true })
+  .extend({ id: z.uuid() });
+
 export type SupportTicketFormValues = z.infer<typeof supportTicketSchema>;
+export type UpdateTicketForm = z.infer<typeof updateTicketSchema>;

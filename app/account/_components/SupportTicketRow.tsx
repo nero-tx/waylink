@@ -48,7 +48,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import dynamic from "next/dynamic";
 import { SupportRole } from "./SupportTicketsView";
-import { deleteSupportTicket } from "@/actions/support.action";
+import {
+  deleteSupportTicket,
+  updateSupportTicket,
+} from "@/actions/support.action";
+import { SupportTicketFormValues } from "@/validations/support";
 const CreateTicketDialog = dynamic(
   () => import("./CreateTicketDialog").then((m) => m.CreateTicketDialog),
   { ssr: false },
@@ -100,6 +104,7 @@ export function SupportTicketRow({
 
   const removeTicket = useSupportStore((s) => s.removeTicket);
   const updateCounts = useSupportStore((s) => s.updateCounts);
+  const updateTicket = useSupportStore((s) => s.updateTicket);
 
   const handleDelete = () => {
     if (isPending) return;
@@ -121,6 +126,18 @@ export function SupportTicketRow({
             : "Couldn't delete the ticket.",
         );
       }
+    });
+  };
+
+  const handleUpdate = async (values: SupportTicketFormValues) => {
+    const result = await updateSupportTicket(role, ticket.id, values);
+
+    if (!result.success) throw new Error(result.message);
+
+    updateTicket(ticket.id, {
+      category: values.category,
+      priority: values.priority,
+      subject: values.subject,
     });
   };
 
@@ -363,7 +380,7 @@ export function SupportTicketRow({
       <CreateTicketDialog
         open={editdialogOpen}
         onOpenChange={setEditDialogOpen}
-        onSubmit={(p) => console.log(p)}
+        onSubmit={handleUpdate}
         ticket={{
           id: ticket.id,
           category: ticket.category,
