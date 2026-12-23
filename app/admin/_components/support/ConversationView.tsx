@@ -7,7 +7,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/stores/auth.store";
 import {
-  addMessageAction,
+  adminMessageAction,
   deleteMessageAction,
   editMessageAction,
 } from "@/actions/support.action";
@@ -61,7 +61,12 @@ const ConversationView = ({
     waitForCustomer,
   }: SendInput): Promise<boolean> => {
     try {
-      const res = await addMessageAction(ticketId, content, internal);
+      const res = await adminMessageAction(
+        ticketId,
+        content,
+        internal,
+        waitForCustomer,
+      );
       if (!res.success || !res.data) {
         toast.error(res.message);
         return false;

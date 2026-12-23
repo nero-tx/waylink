@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { supportMessages, supportTickets } from "@/db/schemas";
 import type {
   SupportCategory,
+  SupportMessage,
   SupportStatus,
   SupportTicket,
 } from "@/lib/all-types";
@@ -17,7 +18,12 @@ import { getAuthSession, resolveAccess } from "@/lib/auth-server";
 import { customAlphabet } from "nanoid";
 import { randomInt } from "node:crypto";
 import { getTicketIssuesController } from "@/controllers/support.controller";
-import { delCache, generateKey, invalidateNamespace } from "@/lib/cache";
+import {
+  delCache,
+  generateKey,
+  invalidateCache,
+  invalidateNamespace,
+} from "@/lib/cache";
 import { atomic, DbExecutor } from "@/lib/atomic";
 import { UserRole } from "@/lib/admin-types";
 
@@ -455,17 +461,54 @@ export const deleteMessageAction = async (
   }
 };
 
+type AddMessageInput = Pick<
+  SupportMessage,
+  "ticketId" | "authorId" | "isStaff" | "isInternal" | "body"
+>;
+
+const addMessageTX = async (
+  data: AddMessageInput,
+  waitForCustomerReply = false,
+  ex?: DbExecutor,
+) => {
+  const { authorId, body, isInternal, isStaff, ticketId } = data;
+
+  return atomic(ex, async (tx) => {
+    const [insertedMessage] = await tx
+      .insert(supportMessages)
+      .values({
+        ticketId,
+        authorId,
+        body,
+        isInternal,
+        isStaff,
+      })
+      .returning({ id: supportMessages.id });
+
+    await tx
+      .update(supportTickets)
+      .set({
+        lastMessageAt: new Date(),
+        ...(waitForCustomerReply && {
+          status: "waiting_on_customer",
+        }),
+      })
+      .where(eq(supportTickets.id, ticketId));
+
+    return insertedMessage;
+  });
+};
+
 export const addMessageAction = async (
   ticketId: string,
   content: string,
-  internal = false,
 ): Promise<ActionResponse<{ id: string }>> => {
   const auth = await resolveActor("user");
   if ("error" in auth) return reject("Not Authorized.");
   const { actor } = auth;
 
-  if (!ticketId || !content?.trim())
-    return reject("Ticket ID and message content are required.");
+  if (!ticketId) return reject("Ticket ID is required.");
+  if (!content?.trim()) return reject("Message content is required.");
 
   try {
     const ticket = await findOwnedTicket(ticketId, actor);
@@ -474,36 +517,77 @@ export const addMessageAction = async (
     if (ticket.status === "closed")
       return reject("Can't send messages in a closed ticket.");
 
-    const isStaff = actor.role === "admin";
-
-    // Customers cannot create internal messages.
-    if (internal && !isStaff)
-      return reject("Not Authorized to send internal messages.");
-
-    const key = generateKey("ticket", "issue", ticketId);
-
-    const message = await db.transaction(async (tx) => {
-      const [insertedMessage] = await tx
-        .insert(supportMessages)
-        .values({
-          ticketId,
-          authorId: actor.userId,
-          body: content.trim(),
-          isInternal: internal,
-          isStaff,
-        })
-        .returning({ id: supportMessages.id });
-
-      await tx
-        .update(supportTickets)
-        .set({ lastMessageAt: new Date() })
-        .where(eq(supportTickets.id, ticketId));
-
-      return insertedMessage;
+    const message = await addMessageTX({
+      authorId: actor.userId,
+      body: content.trim(),
+      isInternal: false,
+      isStaff: false,
+      ticketId,
     });
 
     if (!message) return reject("Failed to create message.");
-    await delCache(key);
+    await invalidateCache([
+      generateKey("ticket", "issue", "customer", ticketId),
+      generateKey("ticket", "issue", "admin", ticketId),
+    ]);
+
+    return success("Message sent successfully.", message);
+  } catch (error) {
+    console.error("addMessage error:", error);
+
+    return reject(
+      error instanceof Error ? error.message : "Failed to send message.",
+    );
+  }
+};
+
+export const adminMessageAction = async (
+  ticketId: string,
+  content: string,
+  internal = false,
+  waitForCustomerReply?: boolean,
+): Promise<ActionResponse<{ id: string }>> => {
+  const auth = await resolveActor("admin");
+  if ("error" in auth) return reject("Not Authorized.");
+  const { actor } = auth;
+
+  if (!ticketId) return reject("Ticket ID is required.");
+  if (!content?.trim()) return reject("Message content is required.");
+
+  try {
+    const [ticket] = await db
+      .select({
+        id: supportTickets.id,
+        status: supportTickets.status,
+        assigneeId: supportTickets.assigneeId,
+      })
+      .from(supportTickets)
+      .where(eq(supportTickets.id, ticketId))
+      .limit(1);
+
+    if (!ticket) return reject("Ticket not found.");
+    if (ticket.assigneeId !== actor.userId)
+      return reject("You must be assigned to this ticket to send messages.");
+
+    if (ticket.status === "closed")
+      return reject("Can't send messages in a closed ticket.");
+
+    const message = await addMessageTX(
+      {
+        authorId: actor.userId,
+        body: content.trim(),
+        isInternal: internal,
+        isStaff: true,
+        ticketId,
+      },
+      waitForCustomerReply,
+    );
+
+    if (!message) return reject("Failed to create message.");
+    await invalidateCache([
+      generateKey("ticket", "issue", "customer", ticketId),
+      generateKey("ticket", "issue", "admin", ticketId),
+    ]);
 
     return success("Message sent successfully.", message);
   } catch (error) {

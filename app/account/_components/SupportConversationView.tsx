@@ -71,7 +71,7 @@ export function SupportConversationView({
     if (!userId) throw new Error("Session expired ,try again");
 
     try {
-      const res = await addMessageAction(ticketId, content, internal);
+      const res = await addMessageAction(ticketId, content);
       if (!res.success || !res.data) {
         toast.error(res.message);
         return false;
