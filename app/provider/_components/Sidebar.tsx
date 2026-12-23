@@ -17,8 +17,10 @@ import {
   Cog,
   Loader2,
   User,
+  LogOut,
   LifeBuoy,
 } from "lucide-react";
+
 import {
   Sidebar,
   SidebarContent,
@@ -35,9 +37,13 @@ import {
 } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 import {
   ProviderType,
   useProviderContext,
@@ -271,7 +277,7 @@ export function ProviderSidebar() {
 }
 
 export function ProviderHeader() {
-  const { type, config, user, provider } = useProviderContext();
+  const { type, config, user ,provider } = useProviderContext();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
