@@ -122,7 +122,13 @@ export function RouteBadge({
   );
 }
 
-export function TransportCard({ product ,detailsUrl }: { product: Transport ,detailsUrl?: string}) {
+export function TransportCard({
+  product,
+  detailsUrl,
+}: {
+  product: Transport;
+  detailsUrl?: string;
+}) {
   const config = TRANSPORT_CONFIG[product.transportType];
   const accent = config.accent;
   const Icon = config.icon;
@@ -347,6 +353,15 @@ export function CategoryFilter({
   );
 }
 
+const stripeStyle = {
+  trigger: [
+    "hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400",
+    "data-[state=open]:border-blue-500 data-[state=open]:text-blue-600 dark:data-[state=open]:text-blue-400",
+    "focus-visible:border-blue-500 focus-visible:ring-blue-500/20",
+  ],
+  item: "focus:bg-blue-50 focus:text-blue-700 dark:focus:bg-blue-950/50 dark:focus:text-blue-300",
+};
+
 export function TypeFilterStrip({
   active,
   onChange,
@@ -361,7 +376,13 @@ export function TypeFilterStrip({
       value={active}
       onValueChange={(v) => onChange(v as TransportType | "all")}
     >
-      <SelectTrigger className={cn("w-full max-w-48 inline-flex", className)}>
+      <SelectTrigger
+        className={cn(
+          "w-full max-w-48 inline-flex",
+          stripeStyle.trigger,
+          className,
+        )}
+      >
         <div className="flex items-center gap-1.5">
           <SelectValue placeholder="All types" />
         </div>
@@ -379,7 +400,9 @@ export function TypeFilterStrip({
 
             return (
               <SelectItem key={tab.value} value={tab.value}>
-                <div className="flex items-center gap-2">
+                <div
+                  className={cn("flex items-center gap-2", stripeStyle.item)}
+                >
                   <Icon
                     className="w-3.5 h-3.5 shrink-0"
                     style={{ color: accent }}
