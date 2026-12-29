@@ -1,10 +1,11 @@
+import { buildCacheKey, cacheHandler } from "@/lib/cache";
 import { providerService } from "@/services/provider.service";
-import { SearchParams } from "next/dist/server/request/search-params";
 import { NextRequest } from "next/server";
 
 const getProvider = async (req: NextRequest) => {
   const url = req.url;
-  return providerService.getProviders(url);
+  const key = await buildCacheKey("providers", url);
+  return cacheHandler(key, () => providerService.getProviders(url), 350);
 };
 
 const providerStatus = async (providerId: string) => {

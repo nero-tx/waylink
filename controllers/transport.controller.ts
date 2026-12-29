@@ -1,3 +1,4 @@
+import { buildCacheKey, cacheHandler, generateKey } from "@/lib/cache";
 import { transportService } from "@/services/transport.service";
 import { NextRequest } from "next/server";
 
@@ -8,11 +9,21 @@ const feturedTransports = async (req: NextRequest) => {
   const page = Math.max(1, Number(params.get("page") ?? 1));
   const offset = (page - 1) * limit;
 
-  return await transportService.featuredTransports(limit, offset);
+  const key = generateKey("transport", "featured");
+  return cacheHandler(
+    key,
+    () => transportService.featuredTransports(limit, offset),
+    300,
+  );
 };
 
-const getTransports = async(url: string) => {
-  return await transportService.getTransportWithUrl(url);
-}
+const getTransports = async (url: string) => {
+  const key = await buildCacheKey("products:transport", url);
+  return cacheHandler(
+    key,
+    () => transportService.getTransportWithUrl(url),
+    300,
+  );
+};
 
-export const transportController = { feturedTransports ,getTransports };
+export const transportController = { feturedTransports, getTransports };

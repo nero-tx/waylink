@@ -1,5 +1,6 @@
 import { redisClient } from "@/lib/redis";
 import { createQueryCacheKey } from "./create-query-key";
+import { CACHE_GROUPS, CacheGroup } from "./cache-invalidation";
 
 const DEFAULT_TTL_SECONDS = 60;
 const CACHE_TIMEOUT_MS = 500;
@@ -91,8 +92,6 @@ export async function invalidateCache(
   return false;
 }
 
-const SEPARATOR = ":";
-
 export function generateKey(...args: string[]): string {
   if (args.length === 0) {
     throw new Error("generateKey needs at least one part");
@@ -105,7 +104,7 @@ export function generateKey(...args: string[]): string {
       }
       return encodeURIComponent(part);
     })
-    .join(SEPARATOR);
+    .join(":");
 }
 
 export async function buildCacheKey(ns: string, input: QueryInput) {
@@ -124,4 +123,43 @@ export async function invalidateNamespace(ns: string) {
     logCacheError("invalidate namespace", key, err);
     return false;
   }
+}
+
+export async function cacheHandler<T>(
+  key: string,
+  fn: () => Promise<T>,
+  ttl?: number,
+): Promise<T> {
+  const cached = await getCache<T>(key);
+
+  if (cached !== null && cached !== undefined) return cached;
+
+  const data = await fn();
+
+  if (data !== null && data !== undefined) {
+    await setCache(key, data, ttl);
+  }
+
+  return data;
+}
+
+export async function invalidateGroups(
+  ...groups: CacheGroup[]
+): Promise<boolean> {
+  const namespaces = new Set<string>();
+  const keys = new Set<string>();
+
+  for (const group of groups) {
+    const config = CACHE_GROUPS[group];
+
+    config.namespaces.forEach((ns) => namespaces.add(ns));
+    config.keys.forEach((key) => keys.add(key));
+  }
+
+  const results = await Promise.all([
+    ...Array.from(namespaces, invalidateNamespace),
+    ...(keys.size ? [invalidateCache([...keys])] : []),
+  ]);
+
+  return results.every(Boolean);
 }
