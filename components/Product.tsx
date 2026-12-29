@@ -1,136 +1,137 @@
 "use client";
 
+import { memo } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { motion, Variants } from "framer-motion";
-import { Star, MapPin, Users, BadgeCheck } from "lucide-react";
+import Link from "next/link";
+import { motion, MotionConfig } from "framer-motion";
+import { Star, MapPin, Users, BadgeCheck, ArrowRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { displayMedia, normalizeLocation } from "@/lib/helpers";
 import { ProductCardProps } from "@/lib/all-types";
 
-const containerVariants: Variants = {
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.12,
-      ease: "easeOut",
-    },
-  },
-};
-
-const itemVariants: Variants = {
-  hidden: {
-    opacity: 0,
-    y: 25,
-    scale: 0.96,
-  },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1],
-    },
-  },
-};
+const EASE = [0.22, 1, 0.36, 1] as const;
+const GRID = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
 
 export function ProductGrid({ products }: { products: ProductCardProps[] }) {
+  if (products.length === 0) {
+    return (
+      <p className="rounded-2xl border border-dashed py-16 text-center text-sm text-muted-foreground">
+        No results found. Try changing your search or filters.
+      </p>
+    );
+  }
+
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "40px" }}
-      className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-    >
-      {products.map((p) => (
-        <motion.div key={p.id} variants={itemVariants}>
-          <ProductCard product={p} />
-        </motion.div>
-      ))}
-    </motion.div>
+    <MotionConfig reducedMotion="user">
+      <div className={GRID}>
+        {products.map((product, i) => (
+          <motion.div
+            key={product.id}
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.45, delay: (i % 3) * 0.07, ease: EASE }}
+            className="h-full"
+          >
+            <ProductCard product={product} priority={i < 3} />
+          </motion.div>
+        ))}
+      </div>
+    </MotionConfig>
   );
 }
 
-export function ProductCard({ product ,detailsUrl }: { product: ProductCardProps; detailsUrl?: string }) {
+export const ProductCard = memo(function ProductCard({
+  product,
+  detailsUrl,
+  priority = false,
+}: {
+  product: ProductCardProps;
+  detailsUrl?: string;
+  priority?: boolean;
+}) {
   const { cover } = displayMedia(product.media);
   const { to } = normalizeLocation(product.locations || []);
-  const router = useRouter();
 
-  const alternate = !detailsUrl ? (product.type === "experience" ? `/experiences/${product.id}` : `/transport/${product.id}`) : detailsUrl;
+  const href =
+    detailsUrl ||
+    (product.type === "experience"
+      ? `/experiences/${product.id}`
+      : `/transport/${product.id}`);
+
+  const location = to?.city && to?.country ? `${to.city}, ${to.country}` : null;
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border box">
-      <div className="relative h-52 w-full aspect-square overflow-hidden flex-1">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border box">
+      <div className="relative h-52 w-full shrink-0 overflow-hidden bg-muted">
         {cover ? (
           <Image
             src={cover}
             alt={product.title}
             fill
-            className="object-cover transition-transform duration-500 ease-in-out group-hover:scale-105"
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            className="object-cover transition-[filter] duration-300 group-hover:brightness-110"
           />
         ) : (
-          <div
-            className="w-full h-full"
-            style={{
-              background: "linear-gradient(135deg, #FF6B3522, #FF6B3508)",
-            }}
-          />
+          <div className="h-full w-full bg-linear-to-br from-[#FF6B35]/15 to-[#FF6B35]/5" />
         )}
 
-        <div className="absolute inset-0 bg-linear-to-t from-black/30 via-black/10 to-transparent opacity-80" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/30 via-black/5 to-transparent" />
 
-        <div className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-black/70 px-3 py-1 text-xs text-white backdrop-blur">
-          <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-400" />
-          <span>{product.avgRate}</span>
-          <span className="opacity-70">({product.reviews})</span>
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-xs tabular-nums text-white">
+          <Star
+            aria-hidden
+            className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400"
+          />
+          {product.reviews > 0 ? (
+            <>
+              <span className="font-semibold">
+                {Number(product.avgRate).toFixed(1)}
+              </span>
+              <span className="text-white/70">({product.reviews})</span>
+            </>
+          ) : (
+            <span className="font-semibold">New</span>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-col flex-1 justify-between p-4 gap-4">
+      <div className="flex flex-1 flex-col justify-between gap-4 p-4">
         <div className="space-y-2">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-1.5">
             <h3
-              className="truncate text-base font-bold leading-tight"
-              style={{ fontFamily: "Georgia, serif" }}
+              title={product.title}
+              className="truncate font-[Georgia,serif] text-base font-bold leading-snug"
             >
               {product.title}
             </h3>
-
             {product.provider?.isVerified && (
-              <motion.div
-                whileHover={{ scale: 1.02 }}
-                className="shrink-0 mt-0.5"
-              >
-                <BadgeCheck className="h-4.5 w-4.5 text-blue-10" />
-              </motion.div>
+              <BadgeCheck
+                role="img"
+                aria-label="Verified provider"
+                className="h-4.5 w-4.5 shrink-0 text-blue-10"
+              />
             )}
           </div>
 
-          <p className="line-clamp-2 text-sm text-muted-foreground">
+          <p className="line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
             {product.shortDescription}
           </p>
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-green-1">
-            <div className="flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-3" />
-              <div className="truncate max-w-30">
-                {to?.city && to?.country ? (
-                  <span>
-                    {to.city}, {to.country}
-                  </span>
-                ) : (
-                  <span className="underline underline-offset-2">
-                    Not Detected
-                  </span>
-                )}
-              </div>
+          <div className="flex items-center justify-between gap-3 text-xs text-green-1">
+            <div className="flex min-w-0 items-center gap-1">
+              <MapPin
+                aria-hidden
+                className="h-3.5 w-3.5 shrink-0 text-orange-3"
+              />
+              <span className="truncate">{location ?? "Location not set"}</span>
             </div>
-            <div className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5 text-orange-3" />
+            <div className="flex shrink-0 items-center gap-1 tabular-nums">
+              <Users aria-hidden className="h-3.5 w-3.5 text-orange-3" />
               <span>
                 {product.bookings > 0
                   ? `${product.bookings}+ booked`
@@ -146,27 +147,33 @@ export function ProductCard({ product ,detailsUrl }: { product: ProductCardProps
               <span className="text-xs text-muted-foreground">
                 Starting from
               </span>
-              <span className="text-xl font-bold tracking-tight">
-                <span className="text-sm font-semibold mr-0.5 text-orange-3">
+              <span className="text-xl font-bold tracking-tight tabular-nums">
+                <span className="mr-1 text-sm font-semibold text-orange-3">
                   {product.currency}
                 </span>
-                {product.basePrice}
+                {Number(product.basePrice).toLocaleString("en-US")}
               </span>
             </div>
 
-            <motion.button
-              type="button"
-              onClick={() => router.push(alternate)}
-              whileTap={{ scale: 0.97 }}
-              whileHover={{ scale: 1.01 }}
-              className="shrink-0 cursor-pointer px-4 py-2 rounded-xl text-xs font-semibold border transition-colors duration-200 text-orange-3"
-              style={{ borderColor: `#FF6B3550`, background: `#FF6B3510` }}
+            <Link
+              href={href}
+              className="flex shrink-0 items-center gap-1.5 rounded-md border border-[#FF6B35]/30 bg-[#FF6B35]/5 px-4 py-2 text-xs font-semibold text-orange-3 outline-none transition-colors duration-200"
             >
-              View Details
-            </motion.button>
+              Details
+              <span className="sr-only"> for {product.title}</span>
+              <ArrowRight
+                aria-hidden
+                className="h-3.5 w-3.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100"
+              />
+            </Link>
           </div>
         </div>
       </div>
-    </div>
+
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-[#FF6B35]/50 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-has-[a:focus-visible]:opacity-100 group-has-[a:focus-visible]:ring-2"
+      />
+    </article>
   );
-}
+});
