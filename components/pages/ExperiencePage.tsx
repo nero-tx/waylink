@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertCircle, Compass, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,23 +22,11 @@ import {
 } from "../ProductsElements";
 import { ExperienceCardSkeleton } from "../Skeletons";
 import { experienceUrlBuilder } from "@/lib/url-builder";
-import { Pagination, ProductCardProps } from "@/lib/all-types";
-import { useFetch } from "@/hooks/useFetch";
+import { ProductCardProps } from "@/lib/all-types";
 import { ExperienceHero } from "../heros/ExpHero";
+import { usePagedList } from "@/hooks/usePagedList";
 
 type Query = Omit<Parameters<typeof experienceUrlBuilder>[0], "page">;
-type Page = { data: ProductCardProps[]; pagination: Pagination };
-type Response = Page | { data: Page };
-
-const unwrap = (res: Response): Page =>
-  Array.isArray(res.data) ? (res as Page) : res.data;
-
-const emptyMore = (key: string) => ({
-  key,
-  pending: null as number | null,
-  items: [] as ProductCardProps[],
-  pagination: null as Pagination | null,
-});
 
 const GRID = "grid gap-5 sm:grid-cols-2 xl:grid-cols-3";
 
@@ -212,58 +200,7 @@ export default function ExperiencePageClient() {
   );
 }
 
-function useExperiences(query: Query) {
-  const key = experienceUrlBuilder({ ...query, page: 1 });
-  const first = useFetch<Response>(key);
-
-  const [more, setMore] = useState(() => emptyMore(key));
-  if (more.key !== key) setMore(emptyMore(key));
-
-  const moreUrl =
-    more.key === key && more.pending !== null
-      ? experienceUrlBuilder({ ...query, page: more.pending })
-      : null;
-  const next = useFetch<Response>(moreUrl);
-
-  useEffect(() => {
-    if (!next.data) return;
-    const page = unwrap(next.data);
-    setMore((m) => ({
-      ...m,
-      pending: null,
-      items: [...m.items, ...page.data],
-      pagination: page.pagination,
-    }));
-  }, [next.data]);
-
-  const firstPage = first.data ? unwrap(first.data) : undefined;
-  const items = [...(firstPage?.data ?? []), ...more.items];
-  const pagination = more.pagination ?? firstPage?.pagination ?? null;
-  const moreFailed =
-    moreUrl !== null && next.error !== null && !next.isFetching;
-
-  const loadMore = () => {
-    if (first.isFetching || !pagination?.hasNextPage) return;
-    if (moreFailed) return next.refetch();
-    setMore((m) => ({ ...m, pending: pagination.page + 1 }));
-  };
-
-  const status = first.error
-    ? ("error" as const)
-    : first.isLoading
-      ? ("loading" as const)
-      : items.length === 0
-        ? ("empty" as const)
-        : ("data" as const);
-
-  return {
-    status,
-    items,
-    pagination,
-    isRefreshing: first.isFetching && !first.isLoading,
-    loadingMore: moreUrl !== null && !moreFailed,
-    moreFailed,
-    loadMore,
-    retry: first.refetch,
-  };
-}
+const useExperiences = (query: Query) =>
+  usePagedList<ProductCardProps>((page) =>
+    experienceUrlBuilder({ ...query, page }),
+  );

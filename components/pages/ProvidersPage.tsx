@@ -1,492 +1,225 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { ElementType, useState } from "react";
 import {
-  motion,
-  AnimatePresence,
-  Variants,
-  useInView,
-  LayoutGroup,
-} from "framer-motion";
-import {
-  Search,
-  Users,
-  Plane,
-  Compass,
-  User,
-  Building2,
   Briefcase,
+  Building2,
+  Compass,
+  Plane,
   RefreshCcw,
-  ArrowDown,
+  Search,
+  User,
+  Users,
+  X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import {
-  BusinessType,
-  Pagination,
-  ServiceType,
-  SpotlightProvider,
-} from "@/lib/all-types";
-import { ProviderCard } from "../ProviderCard";
-import { Input } from "../ui/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/useDebounce";
+import { usePagedList } from "@/hooks/usePagedList";
 import { providerUrl } from "@/lib/url-builder";
+import { BusinessType, ServiceType, SpotlightProvider } from "@/lib/all-types";
+import { cn } from "@/lib/utils";
+import ProviderHero from "../heros/ProviderHero";
+import { ProviderCard } from "../ProviderCard";
 import SkeletonGrid from "../Skeletons";
-import { Button } from "../ui/button";
-import { toast } from "sonner";
 import { EmptyState, ErrorState, LoadMore } from "../StatesLayout";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 type ServiceFilter = "all" | ServiceType;
 type BusinessFilter = "all" | BusinessType;
+type Option<T> = { value: T; label: string; icon?: ElementType };
 
-type ChipOpt<T extends string> = {
+const SERVICES: Option<ServiceFilter>[] = [
+  { value: "all", label: "All services" },
+  { value: "experience", label: "Experiences", icon: Compass },
+  { value: "transport", label: "Transport", icon: Plane },
+];
+
+const BUSINESSES: Option<BusinessFilter>[] = [
+  { value: "all", label: "All types" },
+  { value: "individual", label: "Individual", icon: User },
+  { value: "company", label: "Company", icon: Building2 },
+  { value: "agency", label: "Agency", icon: Briefcase },
+];
+
+function ChipGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Option<T>[];
   value: T;
-  label: string;
-  icon?: React.ElementType;
-  accent: string;
-};
-
-const SERVICE_CHIPS: ChipOpt<ServiceFilter>[] = [
-  { value: "all", label: "All", accent: "#845EF7" },
-  {
-    value: "experience",
-    label: "Experiences",
-    icon: Compass,
-    accent: "#FF6B35",
-  },
-  { value: "transport", label: "Transport", icon: Plane, accent: "#3B9EFF" },
-];
-
-const BUSINESS_CHIPS: ChipOpt<BusinessFilter>[] = [
-  { value: "all", label: "All", accent: "#845EF7" },
-  { value: "individual", label: "Individual", icon: User, accent: "#22C55E" },
-  { value: "company", label: "Company", icon: Building2, accent: "#3B82F6" },
-  { value: "agency", label: "Agency", icon: Briefcase, accent: "#F59E0B" },
-];
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 16, scale: 0.97 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-  },
-};
-
-function Chip({
-  label,
-  icon: Icon,
-  accent,
-  active,
-  onClick,
-}: {
-  label: string;
-  icon?: React.ElementType;
-  accent: string;
-  active: boolean;
-  onClick: () => void;
+  onChange: (v: T) => void;
 }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      whileTap={{ scale: 0.93 }}
-      className={cn(
-        "relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer select-none border",
-        active
-          ? "text-white border-transparent"
-          : "text-muted-foreground border-border hover:text-foreground",
-      )}
-      style={
-        active
-          ? {
-              background: accent,
-              borderColor: accent,
-              boxShadow: `0 4px 14px ${accent}38`,
-            }
-          : {}
-      }
+    // Chips scroll sideways on small screens, so no collapse button is needed
+    <div
+      role="group"
+      aria-label={label}
+      className="flex min-w-0 gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]"
     >
-      <span className="relative z-10 flex items-center gap-1.5">
-        {Icon && (
-          <Icon
-            className="w-3 h-3 shrink-0"
-            style={{ color: active ? "#fff" : accent }}
-          />
-        )}
-        {label}
-      </span>
-    </motion.button>
-  );
-}
-
-function FilterGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2 px-3.5 py-2.5 rounded-xl border border-border/60 bg-muted/30 w-full md:w-fit">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70">
-        {label}
-      </p>
-      <div className="flex items-center gap-2 flex-wrap">{children}</div>
-    </div>
-  );
-}
-
-function Hero() {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true });
-
-  return (
-    <div className="relative overflow-hidden pt-25 pb-10" ref={ref}>
-      <motion.div
-        className="absolute top-0 right-0 w-105 h-105 rounded-full pointer-events-none bg-radial from-purple-500/14 to-transparent blur-3xl"
-        animate={{ scale: [1, 1.1, 1], y: [0, -18, 0] }}
-        transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        className="absolute -bottom-10 left-1/3 w-80 h-80 rounded-full pointer-events-none bg-radial from-orange-3/12 to-transparent blur-[70px]"
-        animate={{ scale: [1, 1.15, 1] }}
-        transition={{
-          duration: 10,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay: 2,
-        }}
-      />
-
-      <div className="mian-container relative z-10">
-        <motion.div
-          className="flex flex-col gap-5"
-          initial={{ opacity: 0, y: 20 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      {options.map(({ value: v, label: text, icon: Icon }) => (
+        <Button
+          key={v}
+          size="sm"
+          variant="outline"
+          aria-pressed={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            "shrink-0 rounded-full",
+            value === v && "border-blue-10 bg-blue-10/10 text-blue-10",
+          )}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={inView ? { opacity: 1, scale: 1 } : {}}
-            transition={{ delay: 0.1, duration: 0.5 }}
-            className="inline-flex items-center gap-2 self-start px-3 py-1.5 rounded-full border border-green-1/25 bg-green-1/8 text-xs font-semibold text-green-1 tracking-wide"
-          >
-            <Users className="w-3.5 h-3.5" />
-            Travel Providers
-          </motion.div>
-
-          <div>
-            <motion.h1
-              initial={{ opacity: 0, y: 14 }}
-              animate={inView ? { opacity: 1, y: 0 } : {}}
-              transition={{
-                delay: 0.15,
-                duration: 0.7,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="text-5xl md:text-6xl leading-[1.1] font-extrabold font-georgia"
-            >
-              Meet the people
-            </motion.h1>
-            <motion.h1
-              initial={{ opacity: 0, y: 14 }}
-              animate={inView ? { opacity: 1, y: 0 } : {}}
-              transition={{
-                delay: 0.25,
-                duration: 0.7,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="text-5xl md:text-6xl leading-[1.1] font-extrabold font-georgia bg-clip-text text-transparent bg-linear-135 from-green-1 to-blue-10 w-fit"
-            >
-              behind every trip.
-            </motion.h1>
-          </div>
-
-          <motion.div
-            className="flex flex-col sm:flex-row sm:items-end gap-6"
-            initial={{ opacity: 0 }}
-            animate={inView ? { opacity: 1 } : {}}
-            transition={{ delay: 0.38, duration: 0.6 }}
-          >
-            <p className="text-sm text-muted-foreground leading-relaxed max-w-sm">
-              Browse our network of verified operators, guides and transport
-              companies — each reviewed by real travellers.
-            </p>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              {[
-                { value: "2500+", label: "Providers" },
-                { value: "120+", label: "Destinations" },
-                { value: "98%", label: "Satisfaction" },
-              ].map(({ value, label }) => (
-                <div
-                  key={label}
-                  className="flex flex-col items-center px-5 py-2.5 rounded-xl border border-border bg-card"
-                >
-                  <span className="text-base font-extrabold text-foreground tabular-nums">
-                    {value}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        </motion.div>
-      </div>
+          {Icon && <Icon aria-hidden className="h-3.5 w-3.5" />}
+          {text}
+        </Button>
+      ))}
     </div>
   );
 }
 
 export default function ProvidersPageClient() {
-  const ismobile = useIsMobile();
   const [search, setSearch] = useState("");
   const [service, setService] = useState<ServiceFilter>("all");
   const [business, setBusiness] = useState<BusinessFilter>("all");
-  const [results, setResults] = useState<SpotlightProvider[]>([]);
-  const [retryKey, setRetryKey] = useState(0);
-  const [open, setOpen] = useState(true);
-  const [page, setPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [pagination, setPagination] = useState<Pagination>({
-    total: 0,
-    limit: 0,
-    offset: 0,
-    page: 1,
-    totalPages: 0,
-    hasNextPage: false,
-    hasPrevPage: false,
-  });
-  const [state, setState] = useState<"loading" | "data" | "empty" | "error">(
-    "loading",
-  );
-
-  const gridRef = useRef<HTMLDivElement>(null);
   const debouncedSearch = useDebounce(search);
 
-  const buildQuery = (p: number) => {
-    return providerUrl({
-      search: debouncedSearch,
-      business,
-      service,
-      status: "approved",
-      page: p,
+  const {
+    status,
+    items,
+    pagination,
+    isRefreshing,
+    loadingMore,
+    moreFailed,
+    loadMore,
+    retry,
+  } = usePagedList<SpotlightProvider>((page) =>
+    providerUrl({
+      page,
       limit: 12,
-    });
+      search: debouncedSearch,
+      service,
+      business,
+      status: "approved",
+    }),
+  );
+
+  const resetAll = () => {
+    setSearch("");
+    setService("all");
+    setBusiness("all");
   };
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const fetchProviders = async () => {
-      setState("loading");
-      try {
-        const res = await fetch(buildQuery(1), { signal: controller.signal });
-        if (!res.ok) throw new Error();
-        const json = await res.json();
-        const payload = json.data ?? json;
-        const items: SpotlightProvider[] = payload.data ?? [];
-
-        if (items.length === 0) {
-          setState("empty");
-          return;
-        }
-        setResults(items);
-        setPagination(payload.pagination);
-        setState("data");
-      } catch (err: any) {
-        if (err.name !== "AbortError") {
-          setState("error");
-        }
-      }
-    };
-
-    fetchProviders();
-    return () => controller.abort();
-  }, [debouncedSearch, service, business, retryKey]);
-
-  const loadMore = async () => {
-    if (!pagination.hasNextPage) return;
-    const next = page + 1;
-    try {
-      setLoadingMore(true);
-      const res = await fetch(buildQuery(next));
-      if (!res.ok) throw new Error();
-      const json = await res.json();
-      const payload = json.data ?? json;
-      const items: SpotlightProvider[] = payload.data ?? [];
-
-      if (items.length === 0) {
-        setState("empty");
-        return;
-      }
-      setResults((prev) => [...prev, ...items]);
-      setPagination(payload.pagination);
-      setPage(next);
-      setState("data");
-    } catch (err: any) {
-      toast.error("Failed to load more providers.");
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!ismobile) setOpen(false);
-  }, [ismobile]);
 
   return (
     <div className="min-h-screen bg-waylink-fade font-sans">
-      <Hero />
+      <ProviderHero />
 
-      <motion.div
-        initial={{ opacity: 0, y: -16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="sticky top-18 md:top-20 z-40"
-      >
-        <div className="mian-container py-3.5 flex flex-col gap-3 border border-border/70 backdrop-blur-lg bg-background/75 rounded-2xl shadow-sm">
-          <div className="w-full flex items-center gap-2 flex-nowrap">
-            <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-              <Input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search providers, destinations…"
-                className="w-full text-sm pl-8 pr-3"
-              />
-            </div>
-            <Button
-              size="icon"
-              variant="outline"
-              onClick={() => setOpen((v) => !v)}
-              className="md:hidden"
-            >
-              <ArrowDown
-                className={cn(
-                  open && "rotate-180 transition-transform duration-200",
-                )}
-              />
-            </Button>
-          </div>
-
-          <AnimatePresence mode="wait">
-            {(!ismobile || open) && (
-              <motion.div
-                key="dropdown-filter-menu"
-                initial={{ opacity: 0, height: 0, y: -8 }}
-                animate={{ opacity: 1, height: "auto", y: 0 }}
-                exit={{ opacity: 0, height: 0, y: -8 }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                className="overflow-hidden"
+      <div className="sticky top-18 z-40 border-b backdrop-blur-md md:top-20">
+        <div className="mian-container space-y-3 px-4 py-3">
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              aria-label="Search providers"
+              placeholder="Search providers or destinations"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="px-9"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-muted-foreground hover:text-orange-3"
               >
-                <div className="flex flex-col md:flex-row items-start md:items-center gap-3 pt-1">
-                  <FilterGroup label="Service">
-                    <LayoutGroup id="provider-service">
-                      {SERVICE_CHIPS.map((c) => (
-                        <Chip
-                          key={c.value}
-                          {...c}
-                          active={service === c.value}
-                          onClick={() => setService(c.value)}
-                        />
-                      ))}
-                    </LayoutGroup>
-                  </FilterGroup>
-
-                  <FilterGroup label="Provider type">
-                    <LayoutGroup id="provider-business-type">
-                      {BUSINESS_CHIPS.map((c) => (
-                        <Chip
-                          key={c.value}
-                          {...c}
-                          active={business === c.value}
-                          onClick={() => setBusiness(c.value)}
-                        />
-                      ))}
-                    </LayoutGroup>
-                  </FilterGroup>
-
-                  <motion.span
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.15 }}
-                    className="hidden md:block ml-auto text-xs text-muted-foreground shrink-0"
-                  >
-                    <span className="font-bold text-foreground">
-                      {results.length}
-                    </span>{" "}
-                    providers
-                  </motion.span>
-                </div>
-              </motion.div>
+                <X className="h-4 w-4" />
+              </button>
             )}
-          </AnimatePresence>
+          </div>
+          <div className="flex flex-col gap-2 lg:flex-row lg:justify-between">
+            <ChipGroup
+              label="Service"
+              options={SERVICES}
+              value={service}
+              onChange={setService}
+            />
+            <ChipGroup
+              label="Provider type"
+              options={BUSINESSES}
+              value={business}
+              onChange={setBusiness}
+            />
+          </div>
         </div>
-      </motion.div>
+      </div>
 
-      <div className="mian-container py-10" ref={gridRef}>
-        {state === "loading" && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.25 }}
-          >
-            <SkeletonGrid type="provider" />
-          </motion.div>
-        )}
+      <main className="mian-container px-4 py-6">
+        <p
+          aria-live="polite"
+          className="mb-4 h-5 text-sm text-muted-foreground"
+        >
+          {isRefreshing
+            ? "Updating results…"
+            : status === "data" &&
+              `Showing ${items.length} of ${pagination?.total} providers`}
+        </p>
 
-        {state === "error" && (
+        {status === "loading" && <SkeletonGrid type="provider" />}
+
+        {status === "error" && (
           <ErrorState
-            icon={<RefreshCcw className="w-6 h-6 text-red-400" />}
+            icon={<RefreshCcw className="h-6 w-6 text-red-500" />}
             title="Failed to load providers"
-            message="We couldn't load the provider list. Please check your connection and try again."
+            message="Check your connection and try again."
             buttonLabel="Retry"
-            onRetry={() => setRetryKey((k) => k + 1)}
+            onRetry={retry}
           />
         )}
 
-        {state === "empty" && (
+        {status === "empty" && (
           <EmptyState
-            icon={<Users className="w-7 h-7 text-orange-3" />}
+            icon={<Users className="h-7 w-7 text-orange-3" />}
             title="No providers found"
-            message="Try searching a different name."
+            message="Try a different name or filter."
+            action={
+              <Button variant="outline" size="sm" onClick={resetAll}>
+                Reset search
+              </Button>
+            }
           />
         )}
 
-        {state === "data" && (
-          <motion.div layout>
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        {status === "data" && pagination && (
+          <>
+            <div
+              aria-busy={isRefreshing}
+              className={cn(
+                "grid gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3",
+                isRefreshing && "opacity-60",
+              )}
             >
-              {results.map((provider) => (
-                <motion.div
-                  key={provider.id}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="visible"
-                >
-                  <ProviderCard provider={provider} />
-                </motion.div>
+              {items.map((provider) => (
+                <ProviderCard key={provider.id} provider={provider} />
               ))}
-            </motion.div>
-
+            </div>
+            {moreFailed && (
+              <p role="alert" className="mt-4 text-center text-sm text-red-500">
+                Couldn’t load more. Try the button again.
+              </p>
+            )}
             <LoadMore
-              onClick={loadMore}
               loading={loadingMore}
+              onClick={loadMore}
               pagination={pagination}
               color="orange"
             />
-          </motion.div>
+          </>
         )}
-      </div>
+      </main>
     </div>
   );
 }
