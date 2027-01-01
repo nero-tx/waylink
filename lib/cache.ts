@@ -152,7 +152,7 @@ export async function invalidateGroups(
   for (const group of groups) {
     const config = CACHE_GROUPS[group];
 
-    config.namespaces.forEach((ns) => namespaces.add(ns));
+    config.keys.forEach((ns) => namespaces.add(ns));
     config.keys.forEach((key) => keys.add(key));
   }
 

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { productSerices } from "@/services/product.service";
+import { cacheHandler, generateKey } from "@/lib/cache";
 
 async function getProducts(req: NextRequest) {
   const params = req.nextUrl.searchParams;
@@ -17,7 +18,9 @@ async function getProducts(req: NextRequest) {
 }
 
 async function getProduct(id: string) {
-  return productSerices.getProductById(id);
+  const key = generateKey("products", "item", id);
+
+  return cacheHandler(key, () => productSerices.getProductById(id) ,500);
 }
 
 async function productsSearch(url: string) {

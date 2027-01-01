@@ -4,23 +4,19 @@ import useProduct from "@/hooks/useProduct";
 import { MediaGallery } from "./MediaGallery";
 import {
   Compass,
-  Shield,
-  Users,
-  CalendarDays,
   Star,
   AlertCircle,
   Plus,
   CheckCircle2,
   AlertTriangle,
+  BusFront,
+  RotateCw,
 } from "lucide-react";
-import { ExperienceSections, Section, TransportSections } from "./ProductInfo";
-import { Alert, AlertDescription } from "../ui/alert";
+import { ExperienceSections, TransportSections } from "./ProductInfo";
 import { ReviewsList } from "./Reviews";
 import { VariantList } from "./Variants";
 import { MainInfo } from "./MainInfo";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
-import React, { useEffect, useState, useTransition } from "react";
+import { ReactNode, useEffect, useState, useTransition } from "react";
 import { Loader, MessageSquareText, ShieldCheck, Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,8 +34,48 @@ import {
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { useReview } from "@/hooks/useReview";
+import { ServiceType } from "@/lib/all-types";
 
 type ReviewFormValues = z.infer<typeof reviewSchema>;
+
+const THEME = {
+  experience: {
+    icon: Compass,
+    about: "About this experience",
+    tab: "Dates",
+    unit: "date",
+    cta: "Choose a date",
+    text: "text-orange-700 dark:text-orange-400",
+    solid:
+      "bg-orange-500 text-slate-950 hover:bg-orange-400 focus-visible:outline-orange-500",
+    soft: "bg-orange-50 dark:bg-orange-500/10",
+    line: "border-orange-500",
+  },
+  transport: {
+    icon: BusFront,
+    about: "About this trip",
+    tab: "Departures",
+    unit: "departure",
+    cta: "Choose a departure",
+    text: "text-blue-700 dark:text-blue-400",
+    solid:
+      "bg-blue-600 text-white hover:bg-blue-500 focus-visible:outline-blue-600",
+    soft: "bg-blue-50 dark:bg-blue-500/10",
+    line: "border-blue-600",
+  },
+} as const;
+
+function About({ type, children }: { type: ServiceType; children: ReactNode }) {
+  const t = THEME[type];
+  return (
+    <section className={cn("border-l-4 pl-5", t.line)}>
+      <h2 className="mb-2 text-xl font-bold tracking-tight">{t.about}</h2>
+      <p className="max-w-[70ch] leading-7 text-slate-600 dark:text-slate-300">
+        {children}
+      </p>
+    </section>
+  );
+}
 
 const RATING_LABELS: Record<number, string> = {
   1: "Poor",
@@ -64,108 +100,94 @@ function fmtPrice(amount: string, currency: string) {
   );
 }
 
-function GallerySkeleton() {
-  return (
-    <div className="grid grid-cols-4 grid-rows-2 gap-2 h-105">
-      <Skeleton className="col-span-2 row-span-2 rounded-xl" />
-      <Skeleton className="rounded-xl" />
-      <Skeleton className="rounded-xl" />
-      <Skeleton className="rounded-xl" />
-      <Skeleton className="rounded-xl" />
-    </div>
-  );
-}
-
-function MainInfoSkeleton() {
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-2 pt-1">
-        <Skeleton className="h-6 w-20 rounded-full" />
-        <Skeleton className="h-6 w-24 rounded-full" />
-        <Skeleton className="h-6 w-16 rounded-full" />
-      </div>
-      <Skeleton className="h-8 w-2/3 rounded-lg" />
-      <Skeleton className="h-4 w-1/3 rounded-lg" />
-      <Skeleton className="h-4 w-1/4 rounded-lg" />
-    </div>
-  );
-}
-
-function SectionSkeleton() {
-  return (
-    <div className="space-y-2 py-3 px-5 bg-card/50 border border-border rounded-lg">
-      <Skeleton className="h-4 w-24 rounded" />
-      <Skeleton className="h-3 w-full rounded" />
-      <Skeleton className="h-3 w-5/6 rounded" />
-      <Skeleton className="h-3 w-4/6 rounded" />
-    </div>
-  );
-}
-
-function PriceBannerSkeleton() {
-  return (
-    <div className="flex items-center justify-between gap-3 py-3 px-5 bg-card/50 border border-border rounded-lg">
-      <div className="space-y-1.5">
-        <Skeleton className="h-3 w-20 rounded" />
-        <Skeleton className="h-6 w-28 rounded" />
-      </div>
-      <Skeleton className="h-4 w-32 rounded" />
-    </div>
-  );
-}
-
-function TabsSkeleton() {
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <Skeleton className="h-10 w-32 rounded-lg" />
-        <Skeleton className="h-10 w-32 rounded-lg" />
-      </div>
-      <div className="space-y-3 pt-2">
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-24 w-full rounded-xl" />
-      </div>
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
+function DetailsLoader() {
   return (
     <div className="w-full overflow-x-hidden pt-28 pb-20">
-      <div className="mian-container space-y-6">
-        <GallerySkeleton />
-        <MainInfoSkeleton />
-        <div className="space-y-3">
-          <SectionSkeleton />
-          <PriceBannerSkeleton />
-        </div>
-        <TabsSkeleton />
+      <div
+        role="status"
+        className="mian-container flex min-h-[60vh] flex-col items-center justify-center gap-4"
+      >
+        <div
+          aria-hidden="true"
+          className="size-14 rounded-full border-4 border-slate-200 border-t-orange-500 border-b-blue-600 motion-safe:animate-spin dark:border-slate-800 dark:border-t-orange-400 dark:border-b-blue-500"
+        />
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          Loading listing…
+        </p>
       </div>
     </div>
   );
 }
 
-function ErrorState() {
+function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="w-full overflow-x-hidden pt-28 pb-20">
-      <div className="mian-container">
-        <div className="flex flex-col items-center justify-center py-24 text-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950 flex items-center justify-center">
-            <AlertCircle className="size-6 text-red-500" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-base font-medium">Failed to load product</p>
-            <p className="text-sm text-muted-foreground max-w-xs">
-              Something went wrong while fetching this listing. Please try
-              again.
-            </p>
-          </div>
-        </div>
+    <div className={PAGE}>
+      <div className="mian-container flex flex-col items-center gap-4 py-24 text-center">
+        <AlertCircle className="size-10 text-red-500" />
+        <p className="text-lg font-bold">This listing didn’t load</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Check your connection, then try again.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="flex items-center gap-2 rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
+        >
+          <RotateCw className="size-4" />
+          Try again
+        </button>
       </div>
     </div>
   );
 }
+
+function Trust({ type, provider }: { type: ServiceType; provider: string }) {
+  const t = THEME[type];
+  return (
+    <div className={cn("flex items-start gap-3 rounded-md p-4", t.soft)}>
+      <ShieldCheck className={cn("size-5 shrink-0", t.text)} />
+      <p className="text-sm leading-6">
+        Offered by <span className="font-semibold">{provider}</span>. Bookings
+        are protected and managed securely through the platform.
+      </p>
+    </div>
+  );
+}
+
+function PriceBlock({
+  type,
+  price,
+  count,
+}: {
+  type: ServiceType;
+  price: string;
+  count: number;
+}) {
+  const t = THEME[type];
+
+  if (count === 0) {
+    return (
+      <p className={cn("text-sm font-medium", t.text)}>
+        No {t.unit}s are open for booking right now.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground">From</p>
+      <p className="text-3xl font-black tracking-tight tabular-nums">{price}</p>
+      <p className={cn("text-sm font-medium", t.text)}>
+        {count} {t.unit}
+        {count !== 1 && "s"} available
+      </p>
+    </div>
+  );
+}
+
+const PAGE = "w-full overflow-x-clip pt-28 pb-20";
+
+type TabId = "variants" | "reviews";
 
 function ProductContent({
   product,
@@ -174,77 +196,110 @@ function ProductContent({
   transportDetails,
   variants,
 }: Omit<ReturnType<typeof useProduct>, "state" | "refetch">) {
+  const [tab, setTab] = useState<TabId>("variants");
   if (!product) return null;
 
-  return (
-    <div className="w-full overflow-x-hidden pt-28 pb-20">
-      <div className="mian-container space-y-6">
-        <MediaGallery media={product.media} />
+  const type = product.type;
+  const t = THEME[type];
+  const Icon = t.icon;
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "variants", label: t.tab },
+    { id: "reviews", label: "Reviews" },
+  ];
 
-        <MainInfo product={product} exeperinceDetails={experienceDetails} />
+  const booking = (
+    <div className="scroll-mt-28">
+      <div
+        role="tablist"
+        className="flex gap-8 border-b border-slate-200 dark:border-slate-800"
+      >
+        {tabs.map(({ id, label }) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls="product-panel"
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            className={cn(
+              "-mb-px border-b-4 pb-3 text-lg font-bold transition-colors focus-visible:outline-2",
+              tab === id
+                ? cn(t.line, t.text)
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        id="product-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        className="pt-5"
+      >
+        {tab === "variants" ? (
+          <VariantList variants={variants} providerId={product.provider.id} />
+        ) : (
+          <ReviewsList reviews={reviews} />
+        )}
+      </div>
+    </div>
+  );
 
-        <div className="space-y-3">
-          <Section title="About" icon={Compass}>
-            <p className="text-base text-muted-foreground leading-relaxed">
-              {product.description}
-            </p>
-          </Section>
+  const price = (
+    <PriceBlock
+      type={type}
+      price={fmtPrice(product.basePrice, product.currency)}
+      count={variants.length}
+    />
+  );
 
-          {variants.length > 0 && (
-            <div className="flex items-center justify-between gap-3 py-3 px-5 bg-card/50 border border-border rounded-lg">
-              <div>
-                <p className="text-sm text-muted-foreground">Starting from</p>
-                <p className="text-lg font-bold">
-                  {fmtPrice(product.basePrice, product.currency)}
-                </p>
-              </div>
-              <div className="flex text-sm items-center gap-2 text-muted-foreground">
-                <Users className="size-3.5" />
-                {variants.length} date{variants.length !== 1 ? "s" : ""}{" "}
-                available
-              </div>
+  if (type === "experience") {
+    return (
+      <div className={PAGE}>
+        <div className="mian-container space-y-8">
+          <MediaGallery media={product.media} />
+          <div className="space-y-10">
+            <div className="min-w-0 space-y-10">
+              <MainInfo
+                product={product}
+                exeperinceDetails={experienceDetails}
+              />
+              <About type={type}>{product.description}</About>
+              <div className="rounded-md p-6 border shadow-sm">{price}</div>
+              {experienceDetails && (
+                <ExperienceSections exp={experienceDetails} />
+              )}
+              {booking}
             </div>
-          )}
+
+            <Trust type={type} provider={product.provider.name} />
+          </div>
         </div>
+      </div>
+    );
+  }
 
-        {product.type === "experience" && experienceDetails && (
-          <ExperienceSections exp={experienceDetails} />
-        )}
-        {product.type === "transport" && transportDetails && (
-          <TransportSections tr={transportDetails} />
-        )}
-
-        <Tabs defaultValue="variants" className="w-full">
-          <TabsList>
-            <TabsTrigger value="variants" className="gap-2 py-4 px-6">
-              <CalendarDays className="size-4" />
-              Variants
-            </TabsTrigger>
-            <TabsTrigger value="reviews" className="gap-2 py-4 px-6">
-              <Star className="size-4" />
-              Reviews
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="variants" className="mt-4">
-            <VariantList variants={variants} providerId={product?.provider.id} />
-          </TabsContent>
-          <TabsContent value="reviews" className="mt-4">
-            <ReviewsList reviews={reviews} />
-          </TabsContent>
-        </Tabs>
-
-        <Alert>
-          <Shield className="size-6 text-emerald-500 shrink-0" />
-          <AlertDescription className="text-sm">
-            Offered by{" "}
-            <span className="font-medium text-foreground">
-              {product.provider.name}
-            </span>
-            . All bookings are protected and managed securely through the
-            platform.
-          </AlertDescription>
-        </Alert>
+  return (
+    <div className={PAGE}>
+      <div className="mian-container space-y-10">
+        <div className="grid rounded-md md:grid-cols-[1fr_18rem] border">
+          <div className="min-w-0 p-6">
+            <Icon className={cn("mb-4 size-8", t.text)} />
+            <MainInfo product={product} exeperinceDetails={experienceDetails} />
+          </div>
+          <div className="relative border-t-2 border-dashed p-6 md:border-t-0 md:border-l-2">
+            {price}
+          </div>
+        </div>
+        {booking}
+        {transportDetails && <TransportSections tr={transportDetails} />}
+        <About type={type}>{product.description}</About>
+        <MediaGallery media={product.media} />
+        <Trust type={type} provider={product.provider.name} />
       </div>
     </div>
   );
@@ -258,10 +313,11 @@ export function ProductDetails({ productId }: { productId: string }) {
     transportDetails,
     variants,
     state,
+    refetch,
   } = useProduct(productId);
 
-  if (state === "loading" || state === "idle") return <LoadingSkeleton />;
-  if (state === "error") return <ErrorState />;
+  if (state === "loading" || state === "idle") return <DetailsLoader />;
+  if (state === "error") return <ErrorState onRetry={refetch} />;
 
   return (
     <ProductContent
