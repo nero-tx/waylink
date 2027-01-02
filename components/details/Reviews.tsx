@@ -1,9 +1,7 @@
-import { ProductReview } from "@/lib/all-types";
-import { cn, fmtDate } from "@/lib/utils";
-import { MessageSquareOff, Plus, Star } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Button } from "../ui/button";
+import { ProductReview, Provider } from "@/lib/all-types";
+import { cn, timeAgo } from "@/lib/utils";
+import { BadgeCheck, MessageSquareOff, Star } from "lucide-react";
+import { initials } from "@/lib/helpers";
 
 type StarDisplayProps = {
   rating: number;
@@ -15,14 +13,7 @@ type StarDisplayProps = {
   className?: string;
 };
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
-}
+type Shortprovider = Pick<Provider, "id" | "name" | "logo" | "isVerified">;
 
 const defaultPalette = {
   star: "fill-amber-400 text-amber-400",
@@ -57,71 +48,110 @@ export function StarDisplay({
   );
 }
 
-function Avatar({ user }: { user: ProductReview["user"] }) {
-  if (user.image) {
+function Avatar({ text, url }: { text: string; url?: string | null }) {
+  if (url) {
     return (
       <img
-        src={user.image}
-        alt={user.name}
+        src={url}
+        alt={text}
         className="w-10 h-10 rounded-full object-cover"
       />
     );
   }
   return (
-    <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-sm font-medium">
-      {initials(user.name)}
+    <div className="flex size-10 items-center justify-center rounded-full bg-blue-100 text-sm font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
+      {initials(text)}
     </div>
   );
 }
 
-function ReviewCard({ review }: { review: ProductReview }) {
-  const date = new Date(review.createdAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+function ReviewCard({
+  review,
+  provider,
+}: {
+  review: ProductReview;
+  provider: Shortprovider;
+}) {
+  const hasReply = Boolean(review.providerResponse);
 
   return (
-    <div className="bg-card/50 border rounded-xl p-5">
-      <div className="flex items-start gap-3 mb-3">
-        <Avatar user={review.user} />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold">{review.user.name}</p>
-          <p className="text-xs text-gray-400">{date}</p>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <StarDisplay rating={review.rating} />
-          {review.isVerified && (
-            <span className="text-xs text-emerald-600 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded-full">
-              ✓ Verified
+    <article className="px-4 py-4">
+      <div className="flex gap-3">
+        <div className="flex w-10 shrink-0 flex-col items-center">
+          <Avatar url={review.user.image} text={review.user.name} />
+          {hasReply && (
+            <span aria-hidden="true" className="relative mt-2 w-full flex-1">
+              <span className="absolute top-0 -bottom-5 left-4.75 w-9.25 rounded-bl-2xl border-b-2 border-l-2 border-muted" />
             </span>
+          )}
+        </div>
+
+        <div className={cn("min-w-0 flex-1", hasReply && "pb-4")}>
+          <div className="flex items-center gap-1 text-[15px]">
+            <span className="truncate font-bold">{review.user.name}</span>
+            {review.isVerified && (
+              <BadgeCheck
+                role="img"
+                aria-label="Verified"
+                className="size-4 shrink-0 fill-blue-500 text-white dark:text-slate-950"
+              />
+            )}
+            <span className="shrink-0 text-slate-500">
+              · {timeAgo(review.createdAt)}
+            </span>
+          </div>
+
+          <StarDisplay rating={review.rating} className="mt-0.5" />
+
+          {review.comment && (
+            <p className="mt-2 text-[15px] leading-6 whitespace-pre-line wrap-break-word">
+              {review.comment}
+            </p>
           )}
         </div>
       </div>
 
-      {review.comment && (
-        <p className="text-sm leading-relaxed">{review.comment}</p>
-      )}
-
-      {review.providerResponse && (
-        <div className="mt-3 pl-3 bg-muted/50 rounded-md border py-2 pr-3">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground mb-1">
-            <span className="capitalize text-emerald-600 dark:text-emerald-400">
-              Provider response
-            </span>
-            {review.respondedAt && ` · ${fmtDate(review.respondedAt)}`}
-          </p>
-          <p className="text-sm leading-relaxed">{review.providerResponse}</p>
+      {hasReply && (
+        <div className="flex gap-3 pl-14 pt-1">
+          <div className="flex w-10 shrink-0 justify-center">
+            <Avatar url={provider.logo} text={provider.name} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm">
+              <div className="flex items-center gap-1 text-[15px]">
+                <span className="font-bold">{provider.name}</span>
+                {provider.isVerified && (
+                  <BadgeCheck
+                    role="img"
+                    aria-label="Verified"
+                    className="size-4 shrink-0 fill-blue-500 text-white dark:text-slate-950"
+                  />
+                )}
+                {review.respondedAt && (
+                  <span className="text-slate-500">
+                    {" "}
+                    · {timeAgo(review.respondedAt)}
+                  </span>
+                )}
+              </div>
+            </p>
+            <p className="mt-1 text-sm leading-6 whitespace-pre-line wrap-break-word">
+              {review.providerResponse}
+            </p>
+          </div>
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
-export function ReviewsList({ reviews }: { reviews: ProductReview[] }) {
-  const currentPath = usePathname();
-  const reviewPath = `${currentPath}?tab=review`;
-
+export function ReviewsList({
+  reviews,
+  provider,
+}: {
+  reviews: ProductReview[];
+  provider: Shortprovider;
+}) {
   if (!reviews.length) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/50 px-4 py-6 text-center">
@@ -138,22 +168,10 @@ export function ReviewsList({ reviews }: { reviews: ProductReview[] }) {
   }
 
   return (
-    <div>
-      <div className="space-y-3">
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="rounded-full"
-        >
-          <Link href={reviewPath}>
-            <Plus className="size-4" />
-            Write a review
-          </Link>
-        </Button>
-
-        {reviews.map((r) => (
-          <ReviewCard key={r.id} review={r} />
+    <div className="mt-2">
+      <div className="divide-y overflow-hidden divide-border/50">
+        {reviews.map((review) => (
+          <ReviewCard key={review.id} review={review} provider={provider} />
         ))}
       </div>
     </div>

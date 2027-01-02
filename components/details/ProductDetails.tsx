@@ -35,6 +35,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useReview } from "@/hooks/useReview";
 import { ServiceType } from "@/lib/all-types";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
 
 type ReviewFormValues = z.infer<typeof reviewSchema>;
 
@@ -198,6 +200,8 @@ function ProductContent({
 }: Omit<ReturnType<typeof useProduct>, "state" | "refetch">) {
   const [tab, setTab] = useState<TabId>("variants");
   if (!product) return null;
+  const currentPath = usePathname();
+  const reviewPath = `${currentPath}?tab=review`;
 
   const type = product.type;
   const t = THEME[type];
@@ -209,31 +213,47 @@ function ProductContent({
 
   const booking = (
     <div className="scroll-mt-28">
-      <div
-        role="tablist"
-        className="flex gap-8 border-b border-slate-200 dark:border-slate-800"
-      >
-        {tabs.map(({ id, label }) => (
-          <button
-            key={id}
-            id={`tab-${id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            aria-controls="product-panel"
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
+      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div role="tablist" className="flex items-center gap-8">
+          {tabs.map(({ id, label }) => (
+            <button
+              key={id}
+              id={`tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls="product-panel"
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              className={cn(
+                "-mb-px border-b-4 pb-3 text-lg font-bold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-4",
+                tab === id
+                  ? cn(t.line, t.text)
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "reviews" && (
+          <Link
+            href={reviewPath}
             className={cn(
-              "-mb-px border-b-4 pb-3 text-lg font-bold transition-colors focus-visible:outline-2",
-              tab === id
-                ? cn(t.line, t.text)
-                : "border-transparent text-muted-foreground hover:text-foreground",
+              "mb-3 inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-all duration-200",
+              t.line,
+              t.text,
+              t.soft,
+              "hover:brightness-95 dark:hover:brightness-125",
             )}
           >
-            {label}
-          </button>
-        ))}
+            <Plus className="size-4" />
+            Write a review
+          </Link>
+        )}
       </div>
+
       <div
         id="product-panel"
         role="tabpanel"
@@ -243,7 +263,7 @@ function ProductContent({
         {tab === "variants" ? (
           <VariantList variants={variants} providerId={product.provider.id} />
         ) : (
-          <ReviewsList reviews={reviews} />
+          <ReviewsList reviews={reviews} provider={product.provider} />
         )}
       </div>
     </div>
