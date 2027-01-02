@@ -15,7 +15,7 @@ export default function ProductPageView({ productId }: { productId: string }) {
   }, [searchParams]);
 
   return (
-    <div className="w-full">
+    <div className="w-full bg-waylink-fade">
       {activeTab === "review" ? (
         <ReviewProduct productId={productId} />
       ) : (

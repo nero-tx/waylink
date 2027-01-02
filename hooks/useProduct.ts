@@ -46,7 +46,7 @@ export default function useProduct(productId: string) {
         reviews: d.reviews ?? [],
         variants: d.variants ?? [],
         transportDetails: d.transport ?? null,
-        experienceDetails: d.experience ?? null,
+        experienceDetails: d.experince ?? null,
       });
       setState("success");
     } catch (error) {

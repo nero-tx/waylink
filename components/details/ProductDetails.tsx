@@ -12,7 +12,7 @@ import {
   BusFront,
   RotateCw,
 } from "lucide-react";
-import { ExperienceSections, TransportSections } from "./ProductInfo";
+import ItinerarySection, { ExperienceSections, TransportSections } from "./ProductInfo";
 import { ReviewsList } from "./Reviews";
 import { VariantList } from "./Variants";
 import { MainInfo } from "./MainInfo";
@@ -107,7 +107,7 @@ function DetailsLoader() {
     <div className="w-full overflow-x-hidden pt-28 pb-20">
       <div
         role="status"
-        className="mian-container flex min-h-[60vh] flex-col items-center justify-center gap-4"
+        className="mian-container flex h-dvh flex-col items-center justify-center gap-4"
       >
         <div
           aria-hidden="true"
@@ -277,31 +277,37 @@ function ProductContent({
     />
   );
 
-  if (type === "experience") {
-    return (
-      <div className={PAGE}>
-        <div className="mian-container space-y-8">
-          <MediaGallery media={product.media} />
-          <div className="space-y-10">
-            <div className="min-w-0 space-y-10">
-              <MainInfo
-                product={product}
-                exeperinceDetails={experienceDetails}
-              />
-              <About type={type}>{product.description}</About>
-              <div className="rounded-md p-6 border shadow-sm">{price}</div>
-              {experienceDetails && (
-                <ExperienceSections exp={experienceDetails} />
-              )}
-              {booking}
-            </div>
+if (type === "experience") {
+  return (
+    <div className={PAGE}>
+      <div className="mian-container space-y-8">
+        <MediaGallery media={product.media} />
 
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr]">
+          <div className="min-w-0 space-y-10 lg:col-start-1">
+            <MainInfo product={product} exeperinceDetails={experienceDetails} />
+            <About type={type}>{product.description}</About>
+            <div className="rounded-md border p-6 shadow-sm">{price}</div>
+            {experienceDetails && (
+              <ExperienceSections exp={experienceDetails} />
+            )}
+          </div>
+
+          {experienceDetails && (
+            <aside className="min-w-0 lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:rounded-lg lg:border lg:px-5 lg:pb-5">
+              <ItinerarySection itineraries={experienceDetails.itineraries} />
+            </aside>
+          )}
+
+          <div className="min-w-0 space-y-10 lg:col-start-1">
+            {booking}
             <Trust type={type} provider={product.provider.name} />
           </div>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
   return (
     <div className={PAGE}>

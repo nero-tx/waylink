@@ -309,14 +309,10 @@ const getProductById = async (id: string) => {
     where: eq(products.id, id),
     with: {
       variants: {
-        with: {
-          transportSchedules: true,
-        },
+        with: { transportSchedules: true },
       },
     },
-    columns: {
-      searchVector: false,
-    },
+    columns: { searchVector: false },
   });
 
   if (!product) {
@@ -333,24 +329,14 @@ const getProductById = async (id: string) => {
       }),
       db.query.providers.findFirst({
         where: eq(providers.id, product.providerId),
-        columns: {
-          id: true,
-          name: true,
-          logo: true,
-          isVerified: true,
-        },
+        columns: { id: true, name: true, logo: true, isVerified: true },
       }),
       db.query.productReviews.findMany({
-        where: eq(sql`${productReviews.productId}`, id),
+        where: eq(productReviews.productId, id),
         with: {
-          user: {
-            columns: {
-              id: true,
-              name: true,
-              image: true,
-            },
-          },
+          user: { columns: { id: true, name: true, image: true } },
         },
+        orderBy: (review, { desc }) => [desc(review.createdAt)],
         limit: 5,
       }),
       db.query.productStats.findFirst({
@@ -361,15 +347,17 @@ const getProductById = async (id: string) => {
           reviewsCount: true,
         },
       }),
-      db.query.experiences.findFirst({
-        where: eq(sql`${product.id}`, sql`${experiences.productId}`),
-        with: {
-          itineraries: true,
-        },
-      }),
-      db.query.transports.findFirst({
-        where: eq(sql`${product.id}`, sql`${transports.productId}`),
-      }),
+      product.type === "experience"
+        ? db.query.experiences.findFirst({
+            where: eq(experiences.productId, id),
+            with: { itineraries: true },
+          })
+        : undefined,
+      product.type === "transport"
+        ? db.query.transports.findFirst({
+            where: eq(transports.productId, id),
+          })
+        : undefined,
     ]);
 
   return {
